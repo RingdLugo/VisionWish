@@ -127,12 +127,13 @@ select option{background:#fff;color:#34294b}
 
 /* Cámara grande 4:3 con su guía al lado en escritorio. */
 @media(min-width:901px){
-  .camera-panel{grid-template-columns:minmax(0,1.2fr) minmax(19rem,.8fr);grid-template-rows:minmax(0,1fr) auto auto;align-items:stretch}
-  .camera-stage{grid-column:1;grid-row:1;width:auto;height:100%;max-width:100%;aspect-ratio:4/3;justify-self:center;align-self:center}
+  .camera-panel{grid-template-columns:minmax(0,1.2fr) minmax(19rem,.8fr);grid-template-rows:minmax(0,1fr) auto auto auto;align-items:stretch}
+  .camera-stage{grid-column:1;grid-row:1 / span 2;width:auto;height:100%;max-width:100%;aspect-ratio:4/3;justify-self:center;align-self:center}
   .camera-local-control{grid-column:2;grid-row:1;overflow:hidden}
-  .camera-actions{grid-column:1;grid-row:2;justify-content:center}
+  .camera-actions{grid-column:1;grid-row:3;align-self:start;justify-content:center}
+  .camera-actions .button{flex:0 1 auto;min-height:2.65rem;white-space:nowrap}
   .gesture-legend{grid-column:2;grid-row:2;align-self:stretch;min-height:0;overflow:hidden}
-  .browser-support{grid-column:1 / -1;grid-row:3}
+  .browser-support{grid-column:1 / -1;grid-row:4}
 }
 @media(max-width:900px){
   .camera-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.1fr) auto auto minmax(0,.8fr) auto}
