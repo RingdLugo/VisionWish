@@ -8,9 +8,7 @@ import { CommandController } from "./command-controller.js";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js";
 
 const api = new ApiClient(); const ws = new WsClient(); const engine = new GestureEngine({
-  handednessMinimum: CONFIG.handednessMinimum, threshold: CONFIG.gestureMovementThreshold,
-  releaseThreshold: CONFIG.gestureReleaseThreshold, tiltThreshold: CONFIG.palmTiltThresholdRad,
-  tiltReleaseThreshold: CONFIG.palmTiltReleaseThresholdRad, fingerExtensionAngle: CONFIG.fingerExtensionAngleDegrees,
+  handednessMinimum: CONFIG.handednessMinimum, fingerExtensionAngle: CONFIG.fingerExtensionAngleDegrees,
   pinchThreshold: CONFIG.pinchRatioThreshold,
 });
 const camera = new Camera($("#camera-video"));
@@ -227,7 +225,7 @@ $(".gesture-guide-close").addEventListener("click", () => $(".gesture-guide").re
 $("#stop-command").addEventListener("change", updateSafety);
 $("#camera-start").addEventListener("click", startCamera); $("#camera-stop").addEventListener("click", stopCamera);
 $("#calibrate-button").addEventListener("click", () => {
-  if (!lastFrame || lastFrame.ambiguous || !lastFrame.bothHandsPresent) { $("#safety-status").textContent = "Muestra ambas manos claramente para calibrar lateralidad y posición neutral."; return; }
+  if (!lastFrame || lastFrame.ambiguous || !lastFrame.bothHandsPresent) { $("#safety-status").textContent = "Muestra ambas manos claramente para calibrar la lateralidad."; return; }
   const result = engine.calibrate(lastFrame.hands); $("#safety-status").textContent = result.message; log(result.message, result.ok ? "camera" : "error");
 });
 $("#local-mode").addEventListener("change", () => { if ($( "#local-mode").checked) void controller.stop("Modo local activado"); updateSafety(); });

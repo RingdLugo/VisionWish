@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CommandController, TemporalGestureFilter } from "../command-controller.js";
 
-const validFrame = (key = "right-forward") => ({ key, ambiguous: false, bothHandsPresent: true, bothFists: false });
+const validFrame = (key = "right-open") => ({ key, ambiguous: false, bothHandsPresent: true, bothFists: false });
 
 test("debounce evita repetir mientras se sostiene y permite repetir tras volver a neutral", async () => {
   const sent = [];
@@ -39,7 +39,7 @@ test("filtro separa estabilización de candidato y pérdida de seguimiento", () 
   filter.reset();
   assert.equal(filter.update(validFrame(), 1000).key, null);
   assert.equal(filter.update(validFrame(), 1249).key, null);
-  assert.equal(filter.update(validFrame(), 1250).key, "right-forward");
+  assert.equal(filter.update(validFrame(), 1250).key, "right-open");
   assert.equal(filter.update(null, 1400).trackingLost, false);
   assert.equal(filter.update(null, 1451).trackingLost, true);
 });

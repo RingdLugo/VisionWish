@@ -13,10 +13,6 @@ export const CONFIG = Object.freeze({
   trackingLossMs: 200,
   inferenceIntervalMs: 50,
   handednessMinimum: 0.6,
-  gestureMovementThreshold: 0.12,
-  gestureReleaseThreshold: 0.08,
-  palmTiltThresholdRad: 0.2,
-  palmTiltReleaseThresholdRad: 0.12,
   fingerExtensionAngleDegrees: 150,
   pinchRatioThreshold: 0.34,
 });

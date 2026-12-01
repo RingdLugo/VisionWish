@@ -6,7 +6,7 @@ const CONNECTIONS = [
 
 export const HAND_CONNECTIONS = Object.freeze(CONNECTIONS.map((edge) => Object.freeze(edge)));
 export const GESTURE_KEYS = Object.freeze([
-  "right-forward", "right-back", "right-left", "right-right",
+  "right-open", "right-point", "right-two", "right-three",
   "left-open", "left-point", "left-two", "left-three", "left-pinky", "left-sound-off",
   "right-pinch", "right-pinky", "right-led-off",
 ]);
@@ -15,10 +15,10 @@ export const GESTURE_KEYS = Object.freeze([
  * false apaga las salidas conmutables según el contrato estado_salida.
  */
 export const COMMAND_NAMES_BY_GESTURE = Object.freeze({
-  "right-forward": Object.freeze({ names: ["AVANZAR"] }),
-  "right-back": Object.freeze({ names: ["RETROCEDER"] }),
-  "right-left": Object.freeze({ names: ["GIRAR_IZQUIERDA"] }),
-  "right-right": Object.freeze({ names: ["GIRAR_DERECHA"] }),
+  "right-open": Object.freeze({ names: ["AVANZAR"] }),
+  "right-point": Object.freeze({ names: ["RETROCEDER"] }),
+  "right-two": Object.freeze({ names: ["GIRAR_IZQUIERDA"] }),
+  "right-three": Object.freeze({ names: ["GIRAR_DERECHA"] }),
   "left-open": Object.freeze({ names: ["SUBIR_PALA"] }),
   "left-point": Object.freeze({ names: ["BAJAR_PALA"] }),
   "left-two": Object.freeze({ names: ["PALA_IZQUIERDA"] }),
@@ -125,13 +125,13 @@ function handSide(result, index, minScore) {
 }
 
 /** Función pura para un landmark set. `handedness` es lateralidad ya normalizada: "left" o "right". */
-export function interpretGestureCandidate({ landmarks, handedness, config = {}, calibration = null, previousDirection = null } = {}) {
+export function interpretGestureCandidate({ landmarks, handedness, config = {} } = {}) {
   const side = handedness?.side ?? handedness;
   const score = Number(handedness?.score ?? 1);
   if (!Array.isArray(landmarks) || landmarks.length < 21 || !["left", "right"].includes(side))
-    return { key: null, side: null, score, ambiguous: true, measures: null, nextDirection: previousDirection };
+    return { key: null, side: null, score, ambiguous: true, measures: null };
   const measures = measureHand(landmarks);
-  let key = null; let nextDirection = previousDirection;
+  let key = null;
   const pose = classifyHandPose(landmarks, {
       fingerExtensionAngle: config.fingerExtensionAngle ?? config.fingerExtensionAngleDegrees ?? 150,
       pinchThreshold: config.pinchThreshold ?? config.pinchRatioThreshold ?? 0.34,
@@ -139,55 +139,24 @@ export function interpretGestureCandidate({ landmarks, handedness, config = {}, 
   if (side === "left") {
     key = ({ fist: "left-sound-off", open: "left-open", point: "left-point", two: "left-two",
       three: "left-three", pinky: "left-pinky" })[pose] ?? null;
-  } else if (pose === "fist") key = "right-led-off";
-  else if (pose === "pinch") key = "right-pinch";
-  else if (pose === "pinky") key = "right-pinky";
-  else {
-    const centerKey = `${side}Center`; const neutralKey = `${side}Neutral`;
-    if (!calibration?.[centerKey] || !calibration?.[neutralKey]) return { key, side, score, ambiguous: false, measures, nextDirection };
-    const center = palmCenter(landmarks);
-    const dx = center.x - calibration[centerKey].x;
-    const dy = center.y - calibration[centerKey].y;
-    const neutral = calibration[neutralKey];
-    const yawDelta = Math.atan2(Math.sin(measures.yaw - neutral.yaw), Math.cos(measures.yaw - neutral.yaw));
-    const visualYawDelta = -yawDelta;
-    const pitchDelta = measures.pitch - neutral.pitch;
-    const movement = Math.max(Math.abs(dx), Math.abs(dy));
-    const tilt = Math.max(Math.abs(yawDelta), Math.abs(pitchDelta));
-    const threshold = config.threshold ?? config.gestureMovementThreshold ?? 0.12;
-    const releaseThreshold = config.releaseThreshold ?? config.gestureReleaseThreshold ?? 0.08;
-    const tiltThreshold = config.tiltThreshold ?? config.palmTiltThresholdRad ?? 0.2;
-    const tiltReleaseThreshold = config.tiltReleaseThreshold ?? config.palmTiltReleaseThresholdRad ?? 0.12;
-    if (movement >= threshold) nextDirection = Math.abs(dx) > Math.abs(dy)
-      ? dx > 0 ? `${side}-left` : `${side}-right` : dy < 0 ? `${side}-forward` : `${side}-back`;
-    else if (tilt >= tiltThreshold) nextDirection = Math.abs(visualYawDelta) > Math.abs(pitchDelta)
-      ? visualYawDelta < 0 ? `${side}-left` : `${side}-right` : pitchDelta < 0 ? `${side}-forward` : `${side}-back`;
-    else if (movement < releaseThreshold && tilt < tiltReleaseThreshold) nextDirection = null;
-    key = nextDirection;
-  }
-  return { key, side, score, ambiguous: false, measures, nextDirection };
+  } else key = ({ fist: "right-led-off", open: "right-open", point: "right-point", two: "right-two",
+    three: "right-three", pinch: "right-pinch", pinky: "right-pinky" })[pose] ?? null;
+  return { key, side, score, ambiguous: false, measures };
 }
 
 export class GestureEngine {
-  constructor({ threshold = 0.12, releaseThreshold = 0.08, tiltThreshold = 0.2, tiltReleaseThreshold = 0.12,
-    fingerExtensionAngle = 150, pinchThreshold = 0.34, handednessMinimum = 0.6 } = {}) {
-    this.config = { threshold, releaseThreshold, tiltThreshold, tiltReleaseThreshold, fingerExtensionAngle, pinchThreshold, handednessMinimum };
+  constructor({ fingerExtensionAngle = 150, pinchThreshold = 0.34, handednessMinimum = 0.6 } = {}) {
+    this.config = { fingerExtensionAngle, pinchThreshold, handednessMinimum };
     this.handednessMinimum = handednessMinimum;
     this.calibration = null;
-    this.directionByHand = { left: null, right: null };
   }
 
   calibrate(hands) {
     const left = hands.find((hand) => hand.side === "left");
     const right = hands.find((hand) => hand.side === "right");
-    if (!left || !right) return { ok: false, message: "Se necesitan ambas manos identificadas para calibrar lateralidad y posición neutral." };
-    this.calibration = {
-      leftCenter: palmCenter(left.landmarks), leftNeutral: measureHand(left.landmarks),
-      rightCenter: palmCenter(right.landmarks), rightNeutral: measureHand(right.landmarks),
-      handedness: { left: left.score, right: right.score },
-    };
-    this.directionByHand = { left: null, right: null };
-    return { ok: true, message: "Calibración lista. Inclina la mano derecha para el carrito; usa la izquierda para la pala y funciones." };
+    if (!left || !right) return { ok: false, message: "Se necesitan ambas manos identificadas para calibrar la lateralidad." };
+    this.calibration = { handedness: { left: left.score, right: right.score }, calibratedAt: Date.now() };
+    return { ok: true, message: "Calibración lista. Usa poses de dedos: derecha para el carrito e izquierda para la pala y funciones." };
   }
 
   detect(result) {
@@ -200,9 +169,7 @@ export class GestureEngine {
       if (!side) { uncertain = true; continue; }
       if (seen.has(side)) { uncertain = true; continue; }
       seen.add(side);
-      const candidate = interpretGestureCandidate({ landmarks: landmarks[index], handedness: { side, score },
-        config: this.config, calibration: this.calibration, previousDirection: this.directionByHand[side] });
-      this.directionByHand[side] = candidate.nextDirection;
+      const candidate = interpretGestureCandidate({ landmarks: landmarks[index], handedness: { side, score }, config: this.config });
       hands.push({ ...candidate, landmarks: landmarks[index] });
     }
     const poseOptions = this.config;
@@ -224,8 +191,8 @@ export class GestureEngine {
   }
 
   label(key) {
-    return ({ "right-forward": "Carrito · avanzar", "right-back": "Carrito · retroceder",
-      "right-left": "Carrito · girar a la izquierda", "right-right": "Carrito · girar a la derecha",
+    return ({ "right-open": "Carrito · avanzar · palma abierta", "right-point": "Carrito · retroceder · índice",
+      "right-two": "Carrito · girar a la izquierda · dos dedos", "right-three": "Carrito · girar a la derecha · tres dedos",
       "left-open": "Pala · subir", "left-point": "Pala · bajar", "left-two": "Pala · mover a la izquierda",
       "left-three": "Pala · mover a la derecha", "left-pinky": "Activar modo",
       "left-sound-off": "Apagar sonido", "right-pinch": "Encender sonido",
@@ -250,7 +217,11 @@ export function gestureBindingsForCommand(command) {
   return Object.entries(COMMAND_NAMES_BY_GESTURE)
     .filter(([, binding]) => binding.names.some((candidate) => normalizeCommandName(candidate) === name))
     .map(([key, binding]) => ({ key, hand: key.startsWith("left-") ? "left" : "right",
-      outputState: binding.outputState, label: ({ "left-sound-off": "Puño izquierdo · apagar sonido",
+      outputState: binding.outputState, label: ({ "right-open": "Palma derecha abierta · avanzar",
+        "right-point": "Índice derecho · retroceder", "right-two": "Dos dedos derechos · girar a la izquierda",
+        "right-three": "Tres dedos derechos · girar a la derecha", "left-open": "Palma izquierda abierta · subir pala",
+        "left-point": "Índice izquierdo · bajar pala", "left-two": "Dos dedos izquierdos · pala a la izquierda",
+        "left-three": "Tres dedos izquierdos · pala a la derecha", "left-sound-off": "Puño izquierdo · apagar sonido",
         "right-pinch": "Pinza derecha · encender sonido", "right-pinky": "Meñique derecho · encender LED",
         "right-led-off": "Puño derecho · apagar LED" })[key] ?? key }));
 }

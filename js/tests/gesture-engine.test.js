@@ -24,8 +24,8 @@ function openHand(offsetX = 0) {
 test("catálogo normaliza acentos y sugiere por nombre sin fabricar códigos", () => {
   assert.equal(normalizeCommandName("Pala izquierda"), "PALA_IZQUIERDA");
   const commands = [{ id_comando: 7, codigo: 91, nombre: "AVANZAR" }];
-  assert.equal(suggestCommandId("right-forward", commands), 7);
-  assert.equal(suggestCommandId("right-back", commands), "");
+  assert.equal(suggestCommandId("right-open", commands), 7);
+  assert.equal(suggestCommandId("right-point", commands), "");
   assert.equal(findStopCommand([{ id_comando: 3, codigo: 10, nombre: "DETENER" }]).id_comando, 3);
 });
 
@@ -48,9 +48,9 @@ test("los doce comandos reales se asocian a gestos de ambas manos y STOP", () =>
 });
 
 test("rechaza órdenes simultáneas de las dos manos para arbitrar una sola", () => {
-  assert.deepEqual(arbitrateHandCandidates("left-point", "right-forward"), { key: null, hand: null, conflict: true });
+  assert.deepEqual(arbitrateHandCandidates("left-point", "right-open"), { key: null, hand: null, conflict: true });
   assert.deepEqual(arbitrateHandCandidates("left-point", null), { key: "left-point", hand: "left", conflict: false });
-  assert.deepEqual(arbitrateHandCandidates(null, "right-forward"), { key: "right-forward", hand: "right", conflict: false });
+  assert.deepEqual(arbitrateHandCandidates(null, "right-open"), { key: "right-open", hand: "right", conflict: false });
 });
 
 test("el centro de palma promedia las referencias esperadas", () => {
@@ -71,25 +71,20 @@ test("medición expone coordenadas 0 y 9, ángulos y pinza normalizada", () => {
 
 test("interpretación pura devuelve candidato sin mutar landmarks ni calibración", () => {
   const landmarks = openHand(.2); const original = JSON.stringify(landmarks);
-  const calibration = { rightCenter: palmCenter(openHand()), rightNeutral: measureHand(openHand()) };
-  const before = JSON.stringify(calibration);
-  const result = interpretGestureCandidate({ landmarks, handedness: "right", config: { threshold: 0.12 }, calibration });
-  assert.equal(result.key, "right-left");
+  const result = interpretGestureCandidate({ landmarks, handedness: "right" });
+  assert.equal(result.key, "right-open");
   assert.equal(result.side, "right");
   assert.equal(JSON.stringify(landmarks), original);
-  assert.equal(JSON.stringify(calibration), before);
-  assert.deepEqual(result, interpretGestureCandidate({ landmarks, handedness: "right", config: { threshold: 0.12 }, calibration }));
+  assert.deepEqual(result, interpretGestureCandidate({ landmarks, handedness: "right" }));
 });
 
-test("calibración exige ambas manos y registra lateralidad y posición neutral", () => {
+test("calibración exige ambas manos y confirma su lateralidad", () => {
   const engine = new GestureEngine();
   assert.equal(engine.calibrate([]).ok, false);
   assert.equal(engine.calibrate([{ side: "left", landmarks: sampleHand() }]).ok, false);
   const result = engine.calibrate([{ side: "left", score: 0.98, landmarks: sampleHand() }, { side: "right", score: 0.97, landmarks: sampleHand(.2) }]);
   assert.equal(result.ok, true);
-  assert.ok(engine.calibration.leftCenter);
-  assert.ok(engine.calibration.leftNeutral);
-  assert.ok(engine.calibration.rightNeutral);
+  assert.equal(engine.calibration.handedness.left, 0.98);
   assert.equal(engine.calibration.handedness.right, 0.97);
   assert.equal(GESTURE_KEYS.length, 13);
 });

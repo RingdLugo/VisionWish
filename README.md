@@ -25,7 +25,7 @@ Aplicación web independiente de visión por computadora. La cámara y el modelo
 | Leer catálogo | `/comandos/vehiculo/{id}` | GET con Bearer; la consulta anónima observada respondió HTTP 401 |
 | Registrar movimiento | `/vehiculos/{id}/movimiento` | POST JSON `{ "comando_id": número, "origen": "WEB_CV" }` con Bearer; `estado_salida` booleano solo para sonido/LED |
 
-La clave de acceso solo vive en memoria. Recarga/cierre de pestaña la elimina. Con una sesión autorizada, los 12 comandos se leen del catálogo de la API. La mano derecha controla el carrito por inclinación; la izquierda controla la pala con palma abierta, índice, dos dedos y tres dedos. El puño izquierdo apaga sonido y el puño derecho apaga LED mediante `estado_salida: false`; sus gestos de encendido usan el mismo ID real con `true`. Ambos puños priorizan DETENER. La interfaz muestra el significado del gesto y pide verificar las poses en local antes de habilitar el envío.
+La clave de acceso solo vive en memoria. Recarga/cierre de pestaña la elimina. Con una sesión autorizada, los 12 comandos se leen del catálogo de la API. La mano derecha controla el carrito con palma abierta, índice, dos dedos y tres dedos; la izquierda controla la pala con las mismas poses. El puño izquierdo apaga sonido y el puño derecho apaga LED mediante `estado_salida: false`; sus gestos de encendido usan el mismo ID real con `true`. Ambos puños priorizan DETENER. La interfaz muestra el significado del gesto y pide verificar las poses en local antes de habilitar el envío.
 
 ## Abrir localmente
 
