@@ -153,3 +153,32 @@ select option{background:#fff;color:#34294b}
   .gesture-legend{padding:.3rem .45rem}
   .gesture-legend p{font-size:clamp(.52rem,2.7vw,.62rem);line-height:1.18}
 }
+
+/* Mantiene el tablero completo a 100 % de zoom en pantallas de escritorio. */
+@media(min-width:901px){
+  html{font-size:clamp(12px,.78vw,16px)}
+  .app-shell{--gap:clamp(.35rem,.48vw,.55rem);padding:var(--gap)}
+  .camera-panel{gap:var(--gap);padding:var(--gap)}
+  .camera-symbol{width:auto;height:auto;background:transparent;color:#b254ae;line-height:1}
+  .camera-local-control{padding:clamp(.55rem,.8vw,.8rem);gap:.45rem}
+  .camera-local-control .safety-checks{gap:.3rem}
+  .camera-local-control .check-row{padding:.38rem .48rem}
+  .camera-local-control .arm-actions .button{min-height:2.35rem;padding:.48rem .65rem}
+  .gesture-legend{padding:.45rem .6rem}
+  .gesture-legend p{font-size:.64rem;line-height:1.22}
+}
+@media(min-width:901px) and (max-height:850px){
+  .topbar{min-height:2.6rem;padding:.15rem .35rem}
+  .brand-mark{width:2.15rem;height:2.15rem;font-size:1.35rem}
+  .service-bar{padding:.3rem;gap:.3rem}
+  .service-card{padding:.28rem .42rem}
+  .view-tabs{padding:.22rem;gap:.25rem}
+  .view-tab{padding:.43rem .35rem}
+  .safety-heading h1{font-size:.95rem}
+  .safety-copy,.camera-local-control .check-row small{font-size:.68rem;line-height:1.25}
+  .camera-local-control{gap:.3rem;padding:.5rem}
+  .camera-local-control .check-row{padding:.3rem .42rem}
+  .camera-local-control .arm-actions .button{min-height:2rem;padding:.36rem .5rem}
+  .gesture-legend p{font-size:.6rem;line-height:1.16}
+  .app-footer{font-size:.56rem}
+}
