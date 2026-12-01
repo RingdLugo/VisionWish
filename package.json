@@ -1,0 +1,9 @@
+{
+  "name": "vision-iot-practica-5-1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test js/tests/*.test.js"
+  },
+  "description": "Aplicación web independiente de visión por computadora para IoT."
+}
