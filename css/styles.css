@@ -121,3 +121,6 @@ select option{background:#fff;color:#34294b}
 .gesture-guide-table th:first-child{width:27%}.gesture-guide-table th:nth-child(2){width:39%}.gesture-guide-table th:nth-child(3){width:34%}
 .camera-panel:has(.gesture-guide[open]){overflow:visible}
 @media(max-width:640px){.gesture-label{max-width:86%;font-size:.78rem!important}.gesture-legend p{font-size:.62rem}.gesture-guide[open] .gesture-guide-scroll{inset:max(.4rem,env(safe-area-inset-top)) .4rem max(.4rem,env(safe-area-inset-bottom));padding:.25rem}.gesture-guide-header{font-size:.72rem}.gesture-guide-table{font-size:clamp(.47rem,2.4vw,.62rem);line-height:1.08}.gesture-guide-table th,.gesture-guide-table td{padding:.12rem .2rem}.gesture-guide-table th:first-child{width:26%}.gesture-guide-table th:nth-child(2){width:42%}.gesture-guide-table th:nth-child(3){width:32%}}
+
+/* Mantiene una escala de lectura equivalente al cambiar el zoom del navegador. */
+@media(min-width:901px){html{font-size:clamp(14px,1.03vw,22px)}.app-shell{width:100%;max-width:none}}

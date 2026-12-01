@@ -24,6 +24,14 @@ const verifiedCommandCount = () => new Set([
   ...(stopVerifiedLocally && $("#stop-command").value ? [$("#stop-command").value] : []),
 ]).size;
 const physicalConfirmed = () => $("#physical-disconnected").checked;
+function apiErrorSummary(error) {
+  const detail = String(error?.message ?? error ?? "Error de conexión con la API");
+  if (!detail.includes("El navegador no pudo completar")) return { short: detail.slice(0, 58), detail };
+  return {
+    short: "CORS/red · permite este dominio en AWS",
+    detail: `${detail}\n\nOrigen de esta web: ${location.origin}\nAgrega exactamente ese origen a CORS_ORIGINS del backend AWS y reinicia el servicio API.`,
+  };
+}
 const commandAdapter = api.createCommandAdapter(() => vehicle?.id_vehiculo ?? CONFIG.defaultVehicleId);
 const ready = ({ stop = false } = {}) => stop ? Boolean(api.token && vehicle)
   : Boolean(api.token && vehicle && ws.isOpen && camera.active && !$("#local-mode").checked && physicalConfirmed() && commands.length);
@@ -259,9 +267,9 @@ async function checkApiConnection() {
     catch (catalogError) { $("#api-command-status").textContent = `La API responde, pero el catálogo no se pudo leer sin sesión: ${catalogError.message}`; $("#api-command-count").textContent = "Catálogo requiere acceso"; log(catalogError.message, "error"); }
   } catch (error) {
     apiError = true;
-    const detail = String(error?.message ?? error ?? "Error de conexión");
-    service("api", "error", detail.slice(0, 58));
-    button.textContent = "Reintentar API"; button.title = detail; log(detail, "error");
+    const issue = apiErrorSummary(error);
+    service("api", "error", issue.short);
+    button.textContent = "Reintentar API"; button.title = issue.detail; log(issue.detail, "error");
   } finally { button.disabled = false; updateSafety(); }
 }
 $("#api-check").addEventListener("click", checkApiConnection);
@@ -347,7 +355,7 @@ async function init() {
     else service("rds", "unknown", "Sin verificar por separado");
     try { await loadCommandCatalog(); }
     catch (catalogError) { $("#api-command-status").textContent = `La API respondió /health, pero el catálogo no se pudo leer sin sesión: ${catalogError.message}`; $("#api-command-count").textContent = "Catálogo requiere acceso"; log(catalogError.message, "error"); }
-  } catch (error) { apiError = true; service("api", "error", String(error.message).slice(0, 58)); $("#api-check").title = error.message; service("rds", "unknown", "Sin verificar"); log(error.message, "error"); }
+  } catch (error) { const issue = apiErrorSummary(error); apiError = true; service("api", "error", issue.short); $("#api-check").title = issue.detail; service("rds", "unknown", "Sin verificar"); log(issue.detail, "error"); }
   service("wss", "offline", "Requiere sesión autorizada"); updateSafety();
 }
 void init();
