@@ -2,7 +2,7 @@
 export const CONFIG = Object.freeze({
   apiBaseUrl: "https://iotalis.duckdns.org",
   apiHealthPath: "/health",
-  websocketBaseUrl: "wss://iotalis.duckdns.org/ws/vehiculo",
+  websocketBaseUrl: "wss://iotalis.duckdns.org/ws/cuenta/vehiculo",
   defaultVehicleId: 1,
   requestTimeoutMs: 8000,
   mediapipeVersion: "1.2.3",

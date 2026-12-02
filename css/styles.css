@@ -182,3 +182,4 @@ select option{background:#fff;color:#34294b}
   .gesture-legend p{font-size:.6rem;line-height:1.16}
   .app-footer{font-size:.56rem}
 }
+.login-error{min-height:1em;color:#bb355c!important;font-weight:700}

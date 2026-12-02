@@ -11,8 +11,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="./css/styles.css?v=10" />
-    <script type="module" src="./js/app.js?v=14"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=11" />
+    <script type="module" src="./js/app.js?v=16"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -24,6 +24,7 @@
         <div class="session-tools">
           <span id="account-label" class="account-label">Modo local</span>
           <label class="vehicle-picker" for="vehicle-id">Unidad <input id="vehicle-id" type="number" min="1" step="1" value="1" aria-label="ID de vehículo" /></label>
+          <button id="account-open" class="button button-quiet" type="button">Conectar cuenta</button>
           <button id="api-check" class="button button-quiet" type="button">Comprobar API</button>
         </div>
       </header>
@@ -31,7 +32,7 @@
       <section class="service-bar" aria-label="Estado de servicios" aria-live="polite">
         <div class="service-card" data-service="camera" data-state="offline"><span class="service-dot"></span><span>Cámara</span><strong data-service-value>Sin iniciar</strong></div>
         <div class="service-card" data-service="api" data-state="checking"><span class="service-dot"></span><span>API AWS</span><strong data-service-value>Comprobando</strong></div>
-        <div class="service-card" data-service="wss" data-state="checking"><span class="service-dot"></span><span>WSS</span><strong data-service-value>Conectando sin token…</strong></div>
+        <div class="service-card" data-service="wss" data-state="offline"><span class="service-dot"></span><span>WSS</span><strong data-service-value>Inicia sesión para conectar</strong></div>
         <div class="service-card" data-service="rds" data-state="unknown"><span class="service-dot"></span><span>Amazon RDS</span><strong data-service-value>Sin verificar</strong></div>
       </section>
 
@@ -126,6 +127,17 @@
 
       <footer class="app-footer"><span>Desarrollado por Ingrid Alison Porras Lugo</span><span>·</span><span>Práctica 5.1 · Visión por computadora para IoT</span></footer>
     </div>
+
+    <dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">
+      <form id="login-form" method="dialog">
+        <div class="dialog-heading"><div><span class="eyebrow">API FASTAPI · AWS</span><h2 id="login-title">Conectar cuenta</h2></div><button id="login-dialog-close" class="icon-button" type="button" aria-label="Cerrar">×</button></div>
+        <p>La sesión se conserva solo en memoria mientras esta pestaña está abierta. Se usa para REST y WSS.</p>
+        <label for="login-email">Correo electrónico<input id="login-email" name="email" type="email" autocomplete="username" required /></label>
+        <label for="login-password">Contraseña<input id="login-password" name="password" type="password" autocomplete="current-password" required /></label>
+        <button id="login-submit" class="button button-primary" type="submit">Conectar</button>
+        <p id="login-error" class="login-error" role="alert" aria-live="assertive"></p>
+      </form>
+    </dialog>
 
   </body>
 </html>
