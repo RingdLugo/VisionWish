@@ -50,6 +50,12 @@ function updateSafety(message = null) {
   if (message) $("#safety-status").textContent = message;
 }
 
+function setCalibrationStatus(message, state = "pending") {
+  const status = $("#calibration-status");
+  status.dataset.state = state;
+  status.lastChild.textContent = message;
+}
+
 function renderMapping() {
   const grid = $("#mapping-grid"); grid.replaceChildren(); mappingSelects.clear(); gestureStatusElements.clear();
   const stopSelect = $("#stop-command"); stopSelect.replaceChildren(new Option("Sin catálogo", "")); stopSelect.disabled = true;
@@ -216,7 +222,8 @@ async function startCamera() {
 async function stopCamera() {
   void controller.stop("Cámara cerrada"); tracker?.close(); tracker = null; camera.stop(); engine.calibration = null; lastFrame = null;
   $(".camera-stage").classList.remove("is-live"); $("#camera-start").disabled = false; $("#camera-stop").disabled = true;
-  $("#calibrate-button").disabled = true; $("#hand-count").textContent = "0 / 2 manos"; $("#hand-sides").textContent = "Sin manos"; lastHandSides = "Sin manos"; $("#gesture-label").textContent = "Esperando cámara";
+  $("#calibrate-button").disabled = true; $("#calibrate-button").textContent = "Calibrar ambas manos"; setCalibrationStatus("Calibración pendiente · inicia la cámara, muestra ambas manos y pulsa “Calibrar ambas manos”.");
+  $("#hand-count").textContent = "0 / 2 manos"; $("#hand-sides").textContent = "Sin manos"; lastHandSides = "Sin manos"; $("#gesture-label").textContent = "Esperando cámara";
   service("camera", "offline", "Sin iniciar"); updateSafety("Cámara cerrada. El envío está desarmado.");
 }
 
@@ -226,9 +233,14 @@ $("#stop-command").addEventListener("change", updateSafety);
 $("#camera-start").addEventListener("click", startCamera); $("#camera-stop").addEventListener("click", stopCamera);
 $("#calibrate-button").addEventListener("click", () => {
   if (!lastFrame?.bothHandsPresent || !lastFrame.hands.some((hand) => hand.side === "left") || !lastFrame.hands.some((hand) => hand.side === "right")) {
-    $("#safety-status").textContent = "Muestra ambas manos para identificar derecha e izquierda. La pose de los dedos no importa para calibrar."; return;
+    const message = "Falta identificar las dos manos. Colócalas juntas frente a la cámara y vuelve a pulsar calibrar.";
+    setCalibrationStatus(message, "error"); $("#safety-status").textContent = message; return;
   }
-  const result = engine.calibrate(lastFrame.hands); $("#safety-status").textContent = result.message; log(result.message, result.ok ? "camera" : "error");
+  const result = engine.calibrate(lastFrame.hands);
+  setCalibrationStatus(result.ok ? "Calibrada · mano izquierda y mano derecha identificadas. Ya puedes probar los gestos." : result.message, result.ok ? "ready" : "error");
+  $("#calibrate-button").textContent = result.ok ? "Recalibrar manos" : "Calibrar ambas manos";
+  $("#safety-status").textContent = result.ok ? "Calibración completada. Ahora prueba los gestos en modo local." : result.message;
+  log(result.message, result.ok ? "camera" : "error"); updateSafety();
 });
 $("#local-mode").addEventListener("change", () => { if ($( "#local-mode").checked) void controller.stop("Modo local activado"); updateSafety(); });
 $("#physical-disconnected").addEventListener("change", () => { if (!physicalConfirmed()) void controller.stop("Confirmación de hardware retirada"); updateSafety(); });

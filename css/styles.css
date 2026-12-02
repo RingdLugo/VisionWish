@@ -61,6 +61,12 @@ body{
 .camera-symbol,.live-dot{color:#ffb1dc;background:#ffb1dc}
 .safety-panel,.gesture-legend,.event-payload{border-color:#e6d9f2;background:linear-gradient(135deg,#fffafd,#f5f5ff)}
 .safety-copy,.panel-heading p,.status-note,.gesture-legend p,.landmark-map,.measurement-details,.reference-link,.privacy-note,.event-summary small,.event-payload p{color:#716681}
+.calibration-status{display:flex;align-items:flex-start;gap:.45rem;margin:0;padding:.55rem .65rem;border:1px solid #e5d9f3;border-radius:.65rem;background:#f8f4ff;color:#655677;font-size:.72rem;line-height:1.35;font-weight:700}
+.calibration-status>span{flex:0 0 .58rem;width:.58rem;height:.58rem;margin-top:.18rem;border-radius:50%;background:#d7a43f;box-shadow:0 0 .5rem #d7a43f66}
+.calibration-status[data-state=ready]{border-color:#a7dfd0;background:#effbf7;color:#176c59}
+.calibration-status[data-state=ready]>span{background:#23a886;box-shadow:0 0 .5rem #23a88666}
+.calibration-status[data-state=error]{border-color:#efb3c0;background:#fff4f6;color:#9d3652}
+.calibration-status[data-state=error]>span{background:#d94c6a;box-shadow:0 0 .5rem #d94c6a66}
 .check-row,.event-summary article,.mapping-card{border-color:#e9dff4;background:linear-gradient(135deg,#fff,#f8f4ff)}
 .check-row strong,.mapping-card strong{color:#3d3156}
 .check-row input{accent-color:#a34dbe}
@@ -147,6 +153,7 @@ select option{background:#fff;color:#34294b}
   .camera-panel{grid-template-rows:minmax(0,1.05fr) auto auto minmax(0,.8fr) auto}
   .camera-stage{width:auto;height:min(100%,calc(100vw * .75))}
   .camera-local-control .safety-heading h1{font-size:.85rem}
+  .camera-local-control .calibration-status{font-size:.58rem;padding:.35rem .42rem}
   .camera-local-control .safety-copy,.camera-local-control .check-row small{font-size:.58rem}
   .camera-local-control .check-row{padding:.25rem}
   .camera-local-control .arm-actions .button{font-size:.58rem;padding:.35rem}

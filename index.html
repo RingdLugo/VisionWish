@@ -11,8 +11,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="./css/styles.css?v=11" />
-    <script type="module" src="./js/app.js?v=17"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=12" />
+    <script type="module" src="./js/app.js?v=18"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -60,6 +60,7 @@
           <section class="safety-panel camera-local-control" aria-labelledby="safety-title">
             <div class="safety-heading"><div><span class="eyebrow">CONTROL LOCAL</span><h1 id="safety-title">Modo de control</h1></div><span class="state-chip" id="control-state">DESARMADO</span></div>
             <p class="safety-copy">Prueba los 12 comandos en local con las poses de dedos indicadas antes de habilitar cualquier envío.</p>
+            <p id="calibration-status" class="calibration-status" data-state="pending" role="status" aria-live="polite"><span aria-hidden="true"></span>Calibración pendiente · muestra ambas manos y pulsa “Calibrar ambas manos”.</p>
             <div class="safety-checks">
               <label class="check-row"><input id="local-mode" type="checkbox" checked /><span><strong>Modo local</strong><small>Reconoce gestos sin enviar comandos.</small></span></label>
               <label class="check-row"><input id="physical-disconnected" type="checkbox" /><span><strong>Confirmo hardware desconectado</strong><small>El vehículo físico no participa en esta práctica.</small></span></label>
