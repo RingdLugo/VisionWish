@@ -182,9 +182,9 @@ export class GestureEngine {
     const arbitration = arbitrateHandCandidates(left?.key, right?.key);
     const { key, hand: commandHand, conflict: simultaneousCommands } = arbitration;
     const bothHandsPresent = Boolean(left && right);
-    const ambiguous = uncertain || !bothHandsPresent || simultaneousCommands;
+    const ambiguous = uncertain || simultaneousCommands;
     const label = simultaneousCommands ? "Conflicto · deja una mano neutral" : key ? this.label(key)
-      : ambiguous ? "Seguimiento incompleto o lateralidad ambigua" : "Neutral · sin comando";
+      : ambiguous || !hands.length ? "Seguimiento incompleto o lateralidad ambigua" : "Neutral · sin comando";
     return { hands, bothHandsPresent, handednessCertain: !uncertain, ambiguous, conflict: simultaneousCommands, bothFists: false,
       gesture: label, key, commandHand,
       calibrated: Boolean(this.calibration) };

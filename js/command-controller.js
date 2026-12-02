@@ -7,7 +7,9 @@ export class TemporalGestureFilter {
   }
   update(frame, now = this.clock()) {
     if (frame?.bothFists) { this.resetCandidate(); this.lastSeenAt = now; return { key: "stop", stop: true, trackingLost: false }; }
-    if (!frame || frame.ambiguous || !frame.bothHandsPresent) {
+    // La calibración requiere ambas manos, pero cada movimiento pertenece a una sola mano.
+    // No bloquear un gesto válido solo porque la otra mano esté fuera del encuadre.
+    if (!frame || frame.ambiguous || !frame.hands?.length) {
       this.resetCandidate(); return { key: null, stop: false, trackingLost: this.isTrackingLost(now) };
     }
     this.lastSeenAt = now;
