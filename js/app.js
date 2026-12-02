@@ -58,9 +58,31 @@ function apiErrorSummary(error) {
 const commandAdapter = api.createCommandAdapter(() => vehicle?.id_vehiculo ?? CONFIG.defaultVehicleId);
 const ready = ({ stop = false } = {}) => stop ? Boolean(api.token && vehicle)
   : Boolean(api.token && vehicle && ws.isOpen && camera.active && !$("#local-mode").checked && physicalConfirmed() && commands.length);
+const assignedCommandIds = () => [...GESTURE_KEYS.map(getMapping), $("#stop-command").value];
+const hasValidCommandAssignments = () => {
+  const assigned = assignedCommandIds();
+  const duplicateIds = [...new Set(assigned)].filter((id) => assigned.filter((value) => value === id).length > 1);
+  const validToggleDuplicates = duplicateIds.every((id) => ["ACTIVAR_SONIDO", "ENCENDER_LED"].includes(
+    String(commands.find((item) => String(item.id_comando) === id)?.nombre ?? "").toUpperCase()));
+  return assigned.every(Boolean) && new Set(assigned).size === 12 && validToggleDuplicates;
+};
 const armReady = () => ready() && Boolean(engine.calibration) && Boolean($("#stop-command").value)
-  && stopVerifiedLocally && GESTURE_KEYS.every((key) => verifiedGestures.has(key) && getMapping(key))
-  && new Set([...GESTURE_KEYS.map(getMapping), $("#stop-command").value]).size === 12;
+  && stopVerifiedLocally && verifiedCommandCount() === 12 && GESTURE_KEYS.every(getMapping)
+  && hasValidCommandAssignments();
+function armBlockReason() {
+  if (!api.token) return "Inicia sesión para enviar";
+  if (!vehicle || !commands.length) return "Carga el catálogo API";
+  if (!ws.isOpen) return "Esperando conexión WSS";
+  if (!camera.active) return "Inicia la cámara";
+  if ($("#local-mode").checked) return "Desactiva Modo local";
+  if (!physicalConfirmed()) return "Confirma hardware desconectado";
+  if (!engine.calibration) return "Calibra ambas manos";
+  if (!stopVerifiedLocally) return "Verifica DETENER en local";
+  if (verifiedCommandCount() < 12) return `Verifica comandos: ${verifiedCommandCount()}/12`;
+  if (GESTURE_KEYS.some((key) => !getMapping(key)) || !$("#stop-command").value) return "Revisa el mapa de comandos";
+  if (!hasValidCommandAssignments()) return "Asigna los 12 comandos del catálogo";
+  return "ARMAR CONTROL";
+}
 const controller = new CommandController({ commandAdapter, getCommandId: getMapping,
   getCommandState: outputStateForGesture,
   getStopCommandId: () => $("#stop-command").value, getReady: ready });
@@ -71,6 +93,7 @@ function updateSafety(message = null) {
   $("#control-state").dataset.state = state.toLowerCase();
   $("#camera-mode-badge").textContent = state;
   $("#arm-button").disabled = controller.armed || !armReady();
+  $("#arm-button").textContent = controller.armed ? "CONTROL ARMADO" : armBlockReason();
   $("#stop-button").disabled = !controller.armed;
   if (message) $("#safety-status").textContent = message;
 }
@@ -282,7 +305,7 @@ $("#physical-disconnected").addEventListener("change", () => { if (!physicalConf
 $("#arm-button").addEventListener("click", () => {
   try {
     if (!engine.calibration) throw new Error("Calibra el centro con ambas manos antes de habilitar.");
-    if (verifiedGestures.size !== GESTURE_KEYS.length || !stopVerifiedLocally) throw new Error("Verifica los gestos de la tabla y DETENER en modo local.");
+    if (verifiedCommandCount() !== 12 || !stopVerifiedLocally) throw new Error("Verifica los 12 comandos del catálogo y DETENER en modo local.");
     if (GESTURE_KEYS.some((key) => !getMapping(key)) || !$("#stop-command").value) throw new Error("Asigna desde el catálogo API los gestos y DETENER.");
     const assigned = [...GESTURE_KEYS.map(getMapping), $("#stop-command").value];
     const duplicateIds = [...new Set(assigned)].filter((id) => assigned.filter((value) => value === id).length > 1);
