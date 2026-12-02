@@ -225,7 +225,9 @@ $(".gesture-guide-close").addEventListener("click", () => $(".gesture-guide").re
 $("#stop-command").addEventListener("change", updateSafety);
 $("#camera-start").addEventListener("click", startCamera); $("#camera-stop").addEventListener("click", stopCamera);
 $("#calibrate-button").addEventListener("click", () => {
-  if (!lastFrame || lastFrame.ambiguous || !lastFrame.bothHandsPresent) { $("#safety-status").textContent = "Muestra ambas manos claramente para calibrar la lateralidad."; return; }
+  if (!lastFrame?.bothHandsPresent || !lastFrame.hands.some((hand) => hand.side === "left") || !lastFrame.hands.some((hand) => hand.side === "right")) {
+    $("#safety-status").textContent = "Muestra ambas manos para identificar derecha e izquierda. La pose de los dedos no importa para calibrar."; return;
+  }
   const result = engine.calibrate(lastFrame.hands); $("#safety-status").textContent = result.message; log(result.message, result.ok ? "camera" : "error");
 });
 $("#local-mode").addEventListener("change", () => { if ($( "#local-mode").checked) void controller.stop("Modo local activado"); updateSafety(); });
