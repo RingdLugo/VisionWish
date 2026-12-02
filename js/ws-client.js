@@ -1,13 +1,12 @@
-import { CONFIG } from "../config.js";
+import { CONFIG } from "../config.js?v=2";
 
-/** Canal WSS del navegador; autentica en el primer mensaje, nunca en la URL. */
+/** Canal WSS público de solo recepción; no requiere iniciar sesión. */
 export class WsClient extends EventTarget {
-  constructor() { super(); this.socket = null; this.vehicleId = null; this.generation = 0; this.authenticated = false; }
-  get isOpen() { return this.socket?.readyState === WebSocket.OPEN && this.authenticated; }
+  constructor() { super(); this.socket = null; this.vehicleId = null; this.generation = 0; this.connected = false; }
+  get isOpen() { return this.socket?.readyState === WebSocket.OPEN && this.connected; }
 
-  connect(vehicleId, accessToken) {
+  connect(vehicleId) {
     this.disconnect("Cambio de vehículo", true);
-    if (!accessToken) { this.#state("offline", "Inicia sesión para conectar WSS"); return; }
     const generation = ++this.generation;
     this.vehicleId = Number(vehicleId);
     const url = `${CONFIG.websocketBaseUrl}/${encodeURIComponent(this.vehicleId)}`;
@@ -17,16 +16,11 @@ export class WsClient extends EventTarget {
     this.socket = socket;
     socket.addEventListener("open", () => {
       if (generation !== this.generation) return;
-      try {
-        socket.send(JSON.stringify({ access_token: accessToken }));
-        this.#state("checking", "WSS abierto · validando sesión");
-      } catch {
-        this.#state("error", "No se pudo autenticar el WSS"); socket.close();
-      }
+      this.connected = true;
+      this.#state("online", "WSS público conectado · sin sesión");
     });
     socket.addEventListener("message", async (event) => {
       if (generation !== this.generation) return;
-      if (!this.authenticated) { this.authenticated = true; this.#state("online", "Sesión WSS autorizada"); }
       const raw = typeof event.data === "string" ? event.data
         : event.data instanceof Blob ? await event.data.text()
           : event.data instanceof ArrayBuffer ? new TextDecoder().decode(event.data) : String(event.data);
@@ -39,14 +33,14 @@ export class WsClient extends EventTarget {
     });
     socket.addEventListener("error", () => { if (generation === this.generation) this.#state("error", "Error WSS"); });
     socket.addEventListener("close", (event) => {
-      if (generation === this.generation) this.#state("offline", `WSS cerrado (${event.code})`);
+      if (generation === this.generation) { this.connected = false; this.#state("offline", `WSS cerrado (${event.code})`); }
     });
     this.#state("checking", "Conectando WSS…");
   }
 
   disconnect(reason = "Desconectado", silent = false) {
     this.generation += 1;
-    this.authenticated = false;
+    this.connected = false;
     const socket = this.socket;
     this.socket = null;
     if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, reason.slice(0, 100));
