@@ -18,6 +18,9 @@ export function service(name, state, text) {
 }
 
 export function switchPanel(name, focus = false) {
+  const safetyPanel = document.querySelector(".camera-local-control");
+  if (name === "control" && safetyPanel) document.querySelector("#panel-control .camera-controls")?.prepend(safetyPanel);
+  if (name === "camera" && safetyPanel) document.querySelector("#panel-camera .camera-stage")?.after(safetyPanel);
   for (const button of document.querySelectorAll(".view-tab")) {
     const active = button.dataset.panel === name;
     button.classList.toggle("is-active", active);

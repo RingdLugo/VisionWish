@@ -5,7 +5,7 @@ import { HandTracker } from "./hand-tracker.js";
 import { GestureEngine, GESTURE_KEYS, COMMAND_NAMES_BY_GESTURE, suggestCommandId, findStopCommand, gestureBindingsForCommand, outputStateForGesture } from "./gesture-engine.js?v=2";
 import { WsClient } from "./ws-client.js";
 import { CommandController } from "./command-controller.js";
-import { $, log, service, bindTabs, checkBrowser } from "./ui.js";
+import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=2";
 
 const api = new ApiClient(); const ws = new WsClient(); const engine = new GestureEngine({
   handednessMinimum: CONFIG.handednessMinimum, fingerExtensionAngle: CONFIG.fingerExtensionAngleDegrees,
@@ -213,7 +213,12 @@ async function loadVehicleAndCommands() {
   const id = Number($("#vehicle-id").value);
   if (!Number.isInteger(id) || id < 1) throw new Error("ID de vehículo inválido.");
   const [nextVehicle, nextCommands] = await Promise.all([api.getVehicle(id), api.getCommands(id)]);
-  vehicle = nextVehicle; commands = nextCommands; apiError = false; service("api", "online", "API REST disponible"); renderMapping(); $("#reload-catalog").disabled = false;
+  vehicle = nextVehicle; commands = nextCommands; apiError = false; service("api", "online", "API REST disponible");
+  renderApiCommandCatalog(); renderMapping();
+  $("#api-command-status").textContent = commands.length === 12
+    ? `Los 12 comandos de la unidad ${id} llegaron desde la API con tu sesión.`
+    : `La API devolvió ${commands.length} comandos activos para la unidad ${id}.`;
+  $("#reload-catalog").disabled = false;
   $("#rest-request-detail").textContent = "Sin solicitudes para esta unidad.";
   $("#wss-summary").textContent = "Sin recibir"; $("#event-status").textContent = "Sin eventos";
   $("#wss-event-time").textContent = "Sin mensajes en esta conexión."; $("#wss-payload").textContent = "Sin mensajes.";
