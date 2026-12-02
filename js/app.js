@@ -22,7 +22,7 @@ const verifiedCommandCount = () => new Set([
   ...(stopVerifiedLocally && $("#stop-command").value ? [$("#stop-command").value] : []),
 ]).size;
 function updateGestureVerification() {
-  $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos API · ${verifiedGestures.size} / 13 gestos reconocidos · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
+  $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos API verificados · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
 }
 function updateGestureFeedback(frame) {
   const feedback = $("#gesture-test-feedback");
