@@ -82,6 +82,7 @@ select option{background:#fff;color:#34294b}
 .event-log li{border-color:#ece4f3}
 .event-log time,.app-footer{color:#80758f}
 .gesture-verification{color:#16866f}
+.gesture-test-feedback{margin:.2rem 0;padding:.35rem .45rem;border-left:3px solid #ab61c5;border-radius:.2rem;background:#f8f2fc;color:#574469;font-size:.68rem;line-height:1.3;font-weight:600}
 .measurement-details summary,.event-payload summary{color:#674e9c}
 .reference-link{color:#5274ae}
 #control-state[data-state="error"]{color:#bd3859;border-color:#d95b76}

@@ -21,6 +21,30 @@ const verifiedCommandCount = () => new Set([
   ...[...verifiedGestures].map(getMapping).filter(Boolean),
   ...(stopVerifiedLocally && $("#stop-command").value ? [$("#stop-command").value] : []),
 ]).size;
+function updateGestureVerification() {
+  $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos API · ${verifiedGestures.size} / 13 gestos reconocidos · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
+}
+function updateGestureFeedback(frame) {
+  const feedback = $("#gesture-test-feedback");
+  if (!$("#local-mode").checked) { feedback.textContent = "Activa Modo local para probar los gestos sin enviar órdenes."; return; }
+  if (frame?.bothFists) { feedback.textContent = "DETENER reconocido · ambos puños cerrados."; return; }
+  if (!frame?.bothHandsPresent) {
+    feedback.textContent = frame?.hands?.length
+      ? "Veo una mano. Coloca las dos dentro del cuadro y espera a que aparezcan izquierda y derecha."
+      : "No veo las manos. Acércalas a la cámara y asegúrate de que aparezcan completas.";
+    return;
+  }
+  if (frame.conflict) { feedback.textContent = "Veo dos gestos activos a la vez. Haz uno y deja la otra mano neutral."; return; }
+  if (frame.ambiguous) { feedback.textContent = "No distingo bien qué mano es izquierda o derecha. Separa las manos y muéstralas de frente."; return; }
+  if (!frame.key) {
+    const detected = frame.hands.map((hand) => `${hand.side === "left" ? "Izquierda" : "Derecha"}: ${hand.key ? engine.label(hand.key) : "neutral"}`).join(" · ");
+    feedback.textContent = `Veo ambas manos, pero no un gesto de la tabla. ${detected}.`;
+    return;
+  }
+  feedback.textContent = verifiedGestures.has(frame.key)
+    ? `Reconocido: ${engine.label(frame.key)} · ya quedó verificado.`
+    : `Detecto: ${engine.label(frame.key)} · mantén esa pose estable un momento.`;
+}
 const physicalConfirmed = () => $("#physical-disconnected").checked;
 function apiErrorSummary(error) {
   const detail = String(error?.message ?? error ?? "Error de conexión con la API");
@@ -143,6 +167,7 @@ function refreshMappingOptions() {
 }
 
 function verifyLocally(frame) {
+  updateGestureFeedback(frame);
   if (!$("#local-mode").checked) return;
   if (frame?.bothFists) {
     if (!stopVerifiedLocally) {
@@ -151,7 +176,7 @@ function verifyLocally(frame) {
       log("DETENER verificado: ambos puños detectados (prioridad inmediata).", "camera");
       updateSafety();
     }
-    $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos verificados · DETENER prioritario`;
+    updateGestureVerification();
     return;
   }
   const key = frame && !frame.ambiguous && frame.bothHandsPresent ? frame.key : null;
@@ -163,7 +188,7 @@ function verifyLocally(frame) {
   const status = gestureStatusElements.get(key);
   if (status) status.textContent = "Verificado en modo local · asignación habilitada";
   const select = mappingSelects.get(key); if (select) select.disabled = false;
-  $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos verificados · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
+  updateGestureVerification();
   log(`${engine.label(key)} verificado en modo local durante ${CONFIG.stableGestureMs} ms. Ya puedes asignar un comando del catálogo.`, "camera");
   updateSafety();
 }
