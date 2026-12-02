@@ -27,19 +27,20 @@ export class CommandController extends EventTarget {
   constructor({ commandAdapter, getCommandId, getCommandState, getStopCommandId, getReady, stableMs = CONFIG.stableGestureMs, lossMs = CONFIG.trackingLossMs, clock } = {}) {
     super(); Object.assign(this, { commandAdapter, getCommandId, getCommandState, getStopCommandId, getReady });
     this.filter = new TemporalGestureFilter({ stableMs, lossMs, clock });
-    this.armed = false; this.lastSentKey = null;
+    this.armed = false; this.lastSentKey = null; this.trackingLostStopSent = false;
     this.activeRequest = null; this.activePromise = null; this.generation = 0; this.watchdog = setInterval(() => this.#checkLoss(), 50);
   }
   start() {
     if (this.activeRequest) throw new Error("Espera a que termine la solicitud REST pendiente antes de rearmar.");
     if (!this.getReady()) throw new Error("Faltan condiciones de seguridad para habilitar el envío.");
-    this.filter.reset(); this.armed = true; this.lastSentKey = null; this.#emit("armed", "Envío habilitado con condiciones seguras.");
+    this.filter.reset(); this.armed = true; this.lastSentKey = null; this.trackingLostStopSent = false;
+    this.#emit("armed", "Envío habilitado con condiciones seguras.");
   }
   arm() { return this.start(); }
   stop(reason = "Control desarmado") { return this.disarm(reason); }
   async disarm(reason = "Control desarmado", { skipInFlight = false } = {}) {
     const wasArmed = this.armed;
-    this.armed = false; this.filter.reset(); this.lastSentKey = null; this.generation += 1;
+    this.armed = false; this.filter.reset(); this.lastSentKey = null; this.trackingLostStopSent = false; this.generation += 1;
     const inFlight = this.activePromise;
     this.activeRequest?.abort();
     this.#emit("disarmed", `${reason}. Las órdenes pendientes se invalidaron localmente; abortar Fetch no confirma su cancelación en el servidor.`);
@@ -52,7 +53,8 @@ export class CommandController extends EventTarget {
   update(frame, now) {
     const stable = this.filter.update(frame, now);
     if (stable.stop) { this.#emit("stop", "Ambos puños detectados: DETENER inmediato."); void this.stop("Ambos puños"); return; }
-    if (stable.trackingLost) { void this.stop("Seguimiento perdido · salida desarmada"); return; }
+    if (stable.trackingLost) { this.#handleTrackingLoss(); return; }
+    this.trackingLostStopSent = false;
     if (stable.neutral) this.lastSentKey = null;
     if (!this.armed || !stable.key || this.lastSentKey === stable.key || this.activeRequest) return;
     const commandId = this.getCommandId(stable.key);
@@ -85,6 +87,17 @@ export class CommandController extends EventTarget {
     catch (error) { if (generation === this.generation && error.name !== "AbortError") this.#emit("error", `No se confirmó DETENER: ${error.message}`); }
     finally { if (this.activeRequest === controller) this.activeRequest = null; if (this.activePromise === pending) this.activePromise = null; }
   }
-  #checkLoss(now) { if (this.armed && this.filter.isTrackingLost(now)) void this.stop("Seguimiento perdido · salida desarmada"); }
+  #checkLoss(now) { if (this.armed && this.filter.isTrackingLost(now)) this.#handleTrackingLoss(); }
+  #handleTrackingLoss() {
+    if (!this.armed || this.trackingLostStopSent) return;
+    this.trackingLostStopSent = true;
+    this.lastSentKey = null;
+    this.#emit("tracking-lost", "Seguimiento perdido · enviando DETENER; el control sigue armado.");
+    const inFlight = this.activePromise;
+    void (async () => {
+      if (inFlight) await inFlight.catch(() => {});
+      if (this.armed) await this.#sendStop("Seguimiento perdido");
+    })();
+  }
   #emit(state, message, detail = null) { this.dispatchEvent(new CustomEvent("state", { detail: { state, message, extra: detail } })); }
 }

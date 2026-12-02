@@ -4,7 +4,7 @@ import { Camera } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
 import { GestureEngine, GESTURE_KEYS, COMMAND_NAMES_BY_GESTURE, suggestCommandId, findStopCommand, gestureBindingsForCommand, outputStateForGesture } from "./gesture-engine.js?v=3";
 import { WsClient } from "./ws-client.js?v=4";
-import { CommandController } from "./command-controller.js?v=2";
+import { CommandController } from "./command-controller.js?v=3";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=2";
 
 const api = new ApiClient(); const ws = new WsClient(); const engine = new GestureEngine({
