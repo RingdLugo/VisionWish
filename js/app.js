@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=2";
+import { CONFIG } from "../config.js?v=3";
 import { ApiClient } from "./api-client.js?v=2";
 import { Camera } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
@@ -347,7 +347,7 @@ $("#vehicle-id").addEventListener("change", async () => {
   catch (error) { $("#api-command-status").textContent = error.message; $("#catalog-status").textContent = error.message; log(error.message, "error"); }
   await controller.stop("Cambio de unidad"); vehicle = null; commands = []; renderMapping(); $("#reload-catalog").disabled = false;
   suppressWsReconnect = true; ws.disconnect("Cambio de vehículo"); suppressWsReconnect = false;
-  ws.connect(Number($("#vehicle-id").value));
+  if (api.token) ws.connect(Number($("#vehicle-id").value), api.token);
   if (api.token) {
     try { await loadVehicleAndCommands(); } catch (error) { $("#catalog-status").textContent = error.message; log(error.message, "error"); updateSafety(); }
   }
@@ -387,7 +387,7 @@ controller.addEventListener("state", (event) => {
 ws.addEventListener("state", (event) => {
   const { state, message } = event.detail; service("wss", state, message);
   const intentionalClose = /Cambio de vehículo|Sesión cerrada|Página cerrada/.test(message);
-  if ((state === "offline" || state === "error") && !suppressWsReconnect && !stopped && !intentionalClose) { wssError = true; if (controller.armed) void controller.stop("WSS perdido · rearme manual requerido"); if (reconnectAttempts < 5) { clearTimeout(reconnectTimer); const delay = Math.min(1000 * (2 ** reconnectAttempts), 16000); reconnectAttempts += 1; reconnectTimer = setTimeout(() => ws.connect(vehicle?.id_vehiculo || Number($("#vehicle-id").value) || CONFIG.defaultVehicleId), delay); } }
+  if ((state === "offline" || state === "error") && !suppressWsReconnect && !stopped && !intentionalClose) { wssError = true; if (controller.armed) void controller.stop("WSS perdido · rearme manual requerido"); if (api.token && reconnectAttempts < 5) { clearTimeout(reconnectTimer); const delay = Math.min(1000 * (2 ** reconnectAttempts), 16000); reconnectAttempts += 1; reconnectTimer = setTimeout(() => ws.connect(vehicle?.id_vehiculo || Number($("#vehicle-id").value) || CONFIG.defaultVehicleId, api.token), delay); } }
   if (state === "online") { wssError = false; reconnectAttempts = 0; stopped = false; clearTimeout(reconnectTimer); }
   updateSafety();
 });
@@ -414,7 +414,7 @@ window.addEventListener("pagehide", () => { stopped = true; clearTimeout(reconne
 
 async function init() {
   $("#vehicle-id").value = String(CONFIG.defaultVehicleId);
-  ws.connect(CONFIG.defaultVehicleId);
+  service("wss", "offline", "Inicia sesión para conectar WSS");
   const browser = await checkBrowser();
   if (browser.supported) {
     $("#browser-support").textContent = `Navegador compatible · cámara: ${browser.permission}. Pulsa “Iniciar cámara” para solicitar permiso.`;
@@ -440,10 +440,11 @@ async function init() {
 
 function logoutAccount() {
   void controller.stop("Sesión cerrada");
+  ws.disconnect("Sesión cerrada");
   api.logout(); vehicle = null;
   $("#account-label").textContent = "Modo local";
   $("#account-open").textContent = "Conectar cuenta";
-  service("wss", ws.isOpen ? "online" : "checking", ws.isOpen ? "WSS público conectado · sin sesión" : "Conectando WSS público…");
+  service("wss", "offline", "Inicia sesión para conectar WSS");
   updateSafety("Sesión cerrada. La cámara y las pruebas locales siguen disponibles.");
 }
 
@@ -462,8 +463,9 @@ $("#login-form").addEventListener("submit", async (event) => {
     $("#account-label").textContent = user?.nombre ?? user?.correo ?? $("#login-email").value.trim();
     $("#account-open").textContent = "Cerrar sesión";
     await loadVehicleAndCommands();
+    ws.connect(vehicle?.id_vehiculo ?? Number($("#vehicle-id").value) ?? CONFIG.defaultVehicleId, api.token);
     $("#login-dialog").close();
-    log("Sesión autorizada; REST y WSS están conectados a la unidad seleccionada.", "safety");
+    log("Sesión autorizada; REST disponible y WSS conectando con la cuenta.", "safety");
   } catch (error) {
     $("#login-error").textContent = error.message;
     log(`No se pudo iniciar sesión: ${error.message}`, "error");

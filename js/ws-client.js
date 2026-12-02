@@ -1,23 +1,31 @@
-import { CONFIG } from "../config.js?v=2";
+import { CONFIG } from "../config.js?v=3";
 
-/** Canal WSS público de solo recepción; no requiere iniciar sesión. */
+/** Canal WSS de cuenta; la API valida el token enviado como primer mensaje. */
 export class WsClient extends EventTarget {
   constructor() { super(); this.socket = null; this.vehicleId = null; this.generation = 0; this.connected = false; }
   get isOpen() { return this.socket?.readyState === WebSocket.OPEN && this.connected; }
 
-  connect(vehicleId) {
+  connect(vehicleId, accessToken) {
     this.disconnect("Cambio de vehículo", true);
+    if (typeof accessToken !== "string" || !accessToken) {
+      this.#state("offline", "Inicia sesión para conectar WSS");
+      return;
+    }
     const generation = ++this.generation;
     this.vehicleId = Number(vehicleId);
-    const url = `${CONFIG.websocketBaseUrl}/${encodeURIComponent(this.vehicleId)}`;
+    const url = `${CONFIG.websocketAccountBaseUrl}/${encodeURIComponent(this.vehicleId)}`;
     let socket;
     try { socket = new WebSocket(url); }
     catch (error) { this.#state("error", error.message); return; }
     this.socket = socket;
     socket.addEventListener("open", () => {
       if (generation !== this.generation) return;
-      this.connected = true;
-      this.#state("online", "WSS público conectado · sin sesión");
+      try {
+        socket.send(JSON.stringify({ access_token: accessToken }));
+        this.#state("checking", "Autorizando WSS con tu sesión…");
+      } catch (error) {
+        this.#state("error", `No se pudo autorizar WSS: ${error.message}`);
+      }
     });
     socket.addEventListener("message", async (event) => {
       if (generation !== this.generation) return;
@@ -29,6 +37,10 @@ export class WsClient extends EventTarget {
       try {
         payload = JSON.parse(raw); isJson = true;
       } catch { /* El contenido original se conserva para mostrarlo sin inventar campos. */ }
+      if (!this.connected && payload?.tipo === "conexion_establecida") {
+        this.connected = true;
+        this.#state("online", "Sesión WSS autorizada");
+      }
       this.dispatchEvent(new CustomEvent("message", { detail: { payload, raw, isJson, receivedAt: new Date().toISOString() } }));
     });
     socket.addEventListener("error", () => { if (generation === this.generation) this.#state("error", "Error WSS"); });
