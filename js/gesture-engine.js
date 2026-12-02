@@ -175,7 +175,7 @@ export class GestureEngine {
     const poseOptions = this.config;
     const bothFists = hands.some((hand) => hand.side === "left" && classifyHandPose(hand.landmarks, poseOptions) === "fist")
       && hands.some((hand) => hand.side === "right" && classifyHandPose(hand.landmarks, poseOptions) === "fist");
-    if (bothFists) return { hands, bothHandsPresent: true, ambiguous: false, bothFists: true, gesture: "DETENER · ambos puños", key: "stop", calibrated: Boolean(this.calibration) };
+    if (bothFists) return { hands, bothHandsPresent: true, handednessCertain: !uncertain, ambiguous: false, bothFists: true, gesture: "DETENER · ambos puños", key: "stop", calibrated: Boolean(this.calibration) };
 
     const left = hands.find((hand) => hand.side === "left");
     const right = hands.find((hand) => hand.side === "right");
@@ -185,7 +185,7 @@ export class GestureEngine {
     const ambiguous = uncertain || !bothHandsPresent || simultaneousCommands;
     const label = simultaneousCommands ? "Conflicto · deja una mano neutral" : key ? this.label(key)
       : ambiguous ? "Seguimiento incompleto o lateralidad ambigua" : "Neutral · sin comando";
-    return { hands, bothHandsPresent, ambiguous, conflict: simultaneousCommands, bothFists: false,
+    return { hands, bothHandsPresent, handednessCertain: !uncertain, ambiguous, conflict: simultaneousCommands, bothFists: false,
       gesture: label, key, commandHand,
       calibrated: Boolean(this.calibration) };
   }

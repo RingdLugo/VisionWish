@@ -2,7 +2,7 @@ import { CONFIG } from "../config.js";
 import { ApiClient } from "./api-client.js?v=2";
 import { Camera } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
-import { GestureEngine, GESTURE_KEYS, suggestCommandId, findStopCommand, gestureBindingsForCommand, outputStateForGesture } from "./gesture-engine.js";
+import { GestureEngine, GESTURE_KEYS, suggestCommandId, findStopCommand, gestureBindingsForCommand, outputStateForGesture } from "./gesture-engine.js?v=2";
 import { WsClient } from "./ws-client.js";
 import { CommandController } from "./command-controller.js";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js";
@@ -28,22 +28,23 @@ function updateGestureFeedback(frame) {
   const feedback = $("#gesture-test-feedback");
   if (!$("#local-mode").checked) { feedback.textContent = "Activa Modo local para probar los gestos sin enviar órdenes."; return; }
   if (frame?.bothFists) { feedback.textContent = "DETENER reconocido · ambos puños cerrados."; return; }
-  if (!frame?.bothHandsPresent) {
-    feedback.textContent = frame?.hands?.length
-      ? "Veo una mano. Coloca las dos dentro del cuadro y espera a que aparezcan izquierda y derecha."
-      : "No veo las manos. Acércalas a la cámara y asegúrate de que aparezcan completas.";
+  if (!frame?.hands?.length) {
+    feedback.textContent = "No veo las manos. Acércalas a la cámara y asegúrate de que aparezcan completas.";
     return;
   }
   if (frame.conflict) { feedback.textContent = "Veo dos gestos activos a la vez. Haz uno y deja la otra mano neutral."; return; }
-  if (frame.ambiguous) { feedback.textContent = "No distingo bien qué mano es izquierda o derecha. Separa las manos y muéstralas de frente."; return; }
-  if (!frame.key) {
-    const detected = frame.hands.map((hand) => `${hand.side === "left" ? "Izquierda" : "Derecha"}: ${hand.key ? engine.label(hand.key) : "neutral"}`).join(" · ");
-    feedback.textContent = `Veo ambas manos, pero no un gesto de la tabla. ${detected}.`;
+  if (!frame.handednessCertain) { feedback.textContent = "No distingo bien qué mano es izquierda o derecha. Separa las manos y muéstralas de frente."; return; }
+  if (frame.key) {
+    feedback.textContent = verifiedGestures.has(frame.key)
+      ? `Reconocido: ${engine.label(frame.key)} · ya quedó verificado.`
+      : `Detecto: ${engine.label(frame.key)} · mantén esa pose estable un momento.`;
     return;
   }
-  feedback.textContent = verifiedGestures.has(frame.key)
-    ? `Reconocido: ${engine.label(frame.key)} · ya quedó verificado.`
-    : `Detecto: ${engine.label(frame.key)} · mantén esa pose estable un momento.`;
+  if (!frame.key) {
+    const detected = frame.hands.map((hand) => `${hand.side === "left" ? "Izquierda" : "Derecha"}: ${hand.key ? engine.label(hand.key) : "neutral"}`).join(" · ");
+    feedback.textContent = `Veo ${frame.hands.length === 1 ? "una mano" : "ambas manos"}, pero su pose no coincide con un gesto de la tabla. ${detected}.`;
+    return;
+  }
 }
 const physicalConfirmed = () => $("#physical-disconnected").checked;
 function apiErrorSummary(error) {
@@ -89,9 +90,9 @@ function renderMapping() {
     const card = document.createElement("article"); card.className = "mapping-card";
     const title = document.createElement("strong"); title.textContent = engine.label(key);
     const status = document.createElement("small"); status.className = "gesture-map-status";
-    status.textContent = verifiedGestures.has(key) ? "Verificado en modo local" : "Pruébalo en modo local primero";
+    status.textContent = verifiedGestures.has(key) ? "Verificado en modo local" : "Pendiente de prueba local (asignación disponible)";
     const label = document.createElement("label"); label.textContent = "Comando de API";
-    const select = document.createElement("select"); select.disabled = !verifiedGestures.has(key); select.setAttribute("aria-label", `Comando para ${engine.label(key)}`);
+    const select = document.createElement("select"); select.setAttribute("aria-label", `Comando para ${engine.label(key)}`);
     const empty = new Option("Sin asignar", ""); select.add(empty);
     for (const choice of choices) select.add(new Option(choice.name, choice.id));
     select.value = String(suggestCommandId(key, commands) ?? ""); mappingSelects.set(key, select); gestureStatusElements.set(key, status);
@@ -99,11 +100,11 @@ function renderMapping() {
   }
   stopSelect.replaceChildren(new Option("Selecciona DETENER del catálogo", ""));
   for (const choice of choices) stopSelect.add(new Option(choice.name, choice.id));
-  stopSelect.value = String(findStopCommand(commands)?.id_comando ?? ""); stopSelect.disabled = !stopVerifiedLocally;
+  stopSelect.value = String(findStopCommand(commands)?.id_comando ?? ""); stopSelect.disabled = false;
   stopSelect.addEventListener("change", () => { refreshMappingOptions(); updateSafety(); });
   refreshMappingOptions();
   $("#stop-verification").textContent = stopVerifiedLocally ? "DETENER verificado localmente" : "Prueba ambos puños en modo local antes de asignar DETENER";
-  $("#catalog-status").textContent = `Catálogo real: ${commands.length} comandos. 13 gestos cubren 11 acciones, más DETENER; encendido/apagado comparten el ID de sonido o LED.`;
+  $("#catalog-status").textContent = `Catálogo real: ${commands.length} comandos. Encender y apagar sonido o LED usan el mismo comando API con estados distintos.`;
   updateSafety();
 }
 
@@ -163,7 +164,8 @@ function refreshMappingOptions() {
   const distinct = new Set(assigned).size;
   const duplicateIds = [...new Set(assigned)].filter((id) => assigned.filter((value) => value === id).length > 1);
   const invalidDuplicate = duplicateIds.some((id) => !selectableForCommand(id));
-  $("#catalog-status").textContent = `Catálogo API: ${commands.length} comandos activos · ${distinct}/12 IDs distintos asignados${invalidDuplicate ? " · hay comandos duplicados que deben corregirse" : ""}. Son 13 gestos para 11 acciones más DETENER; activar/apagar sonido y LED comparten su comando con estado true/false.`;
+  $("#catalog-status").textContent = `Catálogo API: ${commands.length} comandos activos · ${distinct}/12 IDs distintos asignados${invalidDuplicate ? " · hay comandos duplicados que deben corregirse" : ""}. Encender y apagar sonido o LED comparten su comando API con estados true/false.`;
+  updateGestureVerification();
 }
 
 function verifyLocally(frame) {
@@ -179,7 +181,7 @@ function verifyLocally(frame) {
     updateGestureVerification();
     return;
   }
-  const key = frame && !frame.ambiguous && frame.bothHandsPresent ? frame.key : null;
+  const key = frame && frame.handednessCertain && !frame.conflict ? frame.key : null;
   if (!key || !GESTURE_KEYS.includes(key)) { localCandidate = null; localCandidateSince = 0; return; }
   const now = performance.now();
   if (key !== localCandidate) { localCandidate = key; localCandidateSince = now; return; }
@@ -187,7 +189,6 @@ function verifyLocally(frame) {
   verifiedGestures.add(key);
   const status = gestureStatusElements.get(key);
   if (status) status.textContent = "Verificado en modo local · asignación habilitada";
-  const select = mappingSelects.get(key); if (select) select.disabled = false;
   updateGestureVerification();
   log(`${engine.label(key)} verificado en modo local durante ${CONFIG.stableGestureMs} ms. Ya puedes asignar un comando del catálogo.`, "camera");
   updateSafety();
@@ -272,7 +273,7 @@ $("#physical-disconnected").addEventListener("change", () => { if (!physicalConf
 $("#arm-button").addEventListener("click", () => {
   try {
     if (!engine.calibration) throw new Error("Calibra el centro con ambas manos antes de habilitar.");
-    if (verifiedGestures.size !== GESTURE_KEYS.length || !stopVerifiedLocally) throw new Error("Verifica los 13 gestos (incluidos encendido y apagado) y DETENER en modo local.");
+    if (verifiedGestures.size !== GESTURE_KEYS.length || !stopVerifiedLocally) throw new Error("Verifica los gestos de la tabla y DETENER en modo local.");
     if (GESTURE_KEYS.some((key) => !getMapping(key)) || !$("#stop-command").value) throw new Error("Asigna desde el catálogo API los gestos y DETENER.");
     const assigned = [...GESTURE_KEYS.map(getMapping), $("#stop-command").value];
     const duplicateIds = [...new Set(assigned)].filter((id) => assigned.filter((value) => value === id).length > 1);
