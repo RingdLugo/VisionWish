@@ -113,21 +113,16 @@ select option{background:#fff;color:#34294b}
 
 /* Guía de gestos con nombres de acción visibles y tabla compacta. */
 .gesture-label{max-width:min(80%,32rem);font-size:clamp(.82rem,1.2vw,1.05rem)!important;color:#fff!important;background:#433568e8!important;border-color:#d5b5ef!important;box-shadow:0 .2rem .8rem #2e225a55}
-.gesture-guide{margin-top:.35rem;border-top:1px solid #e7d8ef;padding-top:.35rem}
-.gesture-guide summary{cursor:pointer;color:#674e9c;font-weight:800;font-size:.7rem;padding:.2rem 0}
-.gesture-guide-scroll{display:none}
-.gesture-guide[open] .gesture-guide-scroll{position:fixed;z-index:100;inset:1rem;display:flex;flex-direction:column;justify-content:center;margin:0;padding:clamp(.35rem,1.5vw,1rem);border:1px solid #c9b5df;border-radius:1rem;background:#fffafd;box-shadow:0 1rem 4rem #28143f77;overflow:hidden}
-.gesture-guide-header{width:min(100%,62rem);margin:0 auto .35rem;display:flex;align-items:center;justify-content:space-between;color:#513873;font-size:.85rem}
-.gesture-guide-close{border:1px solid #c9b5df;border-radius:.5rem;padding:.3rem .6rem;background:#f2e8fa;color:#513873;font:inherit;font-weight:700;cursor:pointer}
-.gesture-guide-close:focus-visible{outline:3px solid #527fb9;outline-offset:2px}
-.gesture-guide-table{width:min(100%,62rem);margin:0 auto;border-collapse:collapse;table-layout:fixed;color:#423653;font-size:clamp(.58rem,.72vw,.72rem);line-height:1.15}
+.gesture-guide{min-height:0;margin-top:.35rem;border:1px solid #e7d8ef;border-radius:.6rem;padding:.45rem;background:#ffffff08;overflow:hidden}
+.gesture-guide h2{margin:0 0 .25rem;color:#674e9c;font-size:.72rem;font-weight:800}
+.gesture-guide-scroll{max-height:clamp(12rem,34vh,27rem);overflow:auto;scrollbar-width:thin;scrollbar-color:#c2a8db transparent}
+.gesture-guide-table{width:100%;border-collapse:collapse;table-layout:fixed;color:#423653;font-size:clamp(.58rem,.72vw,.72rem);line-height:1.15}
 .gesture-guide-table th,.gesture-guide-table td{padding:clamp(.16rem,.45vh,.34rem) .42rem;border-bottom:1px solid #eee6f3;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
 .gesture-guide-table thead th{position:sticky;top:0;background:#f2e8fa;color:#694b96;font-weight:800}
 .gesture-guide-table tbody th{color:#493264;font-weight:800}
 .gesture-guide-table tr:last-child th,.gesture-guide-table tr:last-child td{border-bottom:0}
 .gesture-guide-table th:first-child{width:27%}.gesture-guide-table th:nth-child(2){width:39%}.gesture-guide-table th:nth-child(3){width:34%}
-.camera-panel:has(.gesture-guide[open]){overflow:visible}
-@media(max-width:640px){.gesture-label{max-width:86%;font-size:.78rem!important}.gesture-legend p{font-size:.62rem}.gesture-guide[open] .gesture-guide-scroll{inset:max(.4rem,env(safe-area-inset-top)) .4rem max(.4rem,env(safe-area-inset-bottom));padding:.25rem}.gesture-guide-header{font-size:.72rem}.gesture-guide-table{font-size:clamp(.47rem,2.4vw,.62rem);line-height:1.08}.gesture-guide-table th,.gesture-guide-table td{padding:.12rem .2rem}.gesture-guide-table th:first-child{width:26%}.gesture-guide-table th:nth-child(2){width:42%}.gesture-guide-table th:nth-child(3){width:32%}}
+@media(max-width:640px){.gesture-label{max-width:86%;font-size:.78rem!important}.gesture-legend p{font-size:.62rem}.gesture-guide{padding:.3rem}.gesture-guide h2{font-size:.65rem}.gesture-guide-scroll{max-height:25vh}.gesture-guide-table{font-size:clamp(.47rem,2.4vw,.62rem);line-height:1.08}.gesture-guide-table th,.gesture-guide-table td{padding:.12rem .2rem}.gesture-guide-table th:first-child{width:26%}.gesture-guide-table th:nth-child(2){width:42%}.gesture-guide-table th:nth-child(3){width:32%}}
 
 /* Mantiene una escala de lectura equivalente al cambiar el zoom del navegador. */
 @media(min-width:901px){html{font-size:clamp(14px,1.03vw,22px)}.app-shell{width:100%;max-width:none}}

@@ -286,7 +286,6 @@ async function stopCamera() {
 }
 
 bindTabs();
-$(".gesture-guide-close").addEventListener("click", () => $(".gesture-guide").removeAttribute("open"));
 $("#stop-command").addEventListener("change", updateSafety);
 $("#camera-start").addEventListener("click", startCamera); $("#camera-stop").addEventListener("click", stopCamera);
 $("#calibrate-button").addEventListener("click", () => {
@@ -401,7 +400,15 @@ ws.addEventListener("message", (event) => {
   $("#wss-summary").textContent = type ?? (isJson ? "JSON recibido" : "Mensaje no JSON");
   $("#wss-event-time").textContent = `Recibido por este navegador: ${localTime}`;
   $("#wss-payload").textContent = raw;
-  log(`WSS recibido a las ${localTime}; contenido íntegro en el resumen.`, "wss");
+  const command = payload && typeof payload === "object"
+    ? commands.find((item) => Number(item.id_comando) === Number(payload.comando_id)) : null;
+  const eventDetails = [type ?? (isJson ? "JSON" : "Mensaje")];
+  if (command) eventDetails.push(command.nombre);
+  else if (payload?.nombre) eventDetails.push(String(payload.nombre));
+  if (payload?.codigo !== undefined && payload.codigo !== null) eventDetails.push(`código ${payload.codigo}`);
+  if (payload?.origen) eventDetails.push(`origen ${payload.origen}`);
+  if (payload?.texto) eventDetails.push(String(payload.texto));
+  log(`WSS · ${eventDetails.join(" · ")} · ${localTime}`, "wss");
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && controller.armed) void controller.stop("Pestaña no visible"); });
 window.addEventListener("pagehide", () => { stopped = true; clearTimeout(reconnectTimer); tracker?.close(); camera.stop(); ws.disconnect("Página cerrada"); controller.destroy(); });
