@@ -2,7 +2,7 @@ import { CONFIG } from "../config.js";
 import { ApiClient } from "./api-client.js?v=2";
 import { Camera } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
-import { GestureEngine, GESTURE_KEYS, suggestCommandId, findStopCommand, gestureBindingsForCommand, outputStateForGesture } from "./gesture-engine.js?v=2";
+import { GestureEngine, GESTURE_KEYS, COMMAND_NAMES_BY_GESTURE, suggestCommandId, findStopCommand, gestureBindingsForCommand, outputStateForGesture } from "./gesture-engine.js?v=2";
 import { WsClient } from "./ws-client.js";
 import { CommandController } from "./command-controller.js";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js";
@@ -18,8 +18,8 @@ let localCandidate = null; let localCandidateSince = 0; let stopVerifiedLocally 
 let apiError = false; let wssError = false; let restSending = false;
 const getMapping = (key) => mappingSelects.get(key)?.value ?? "";
 const verifiedCommandCount = () => new Set([
-  ...[...verifiedGestures].map(getMapping).filter(Boolean),
-  ...(stopVerifiedLocally && $("#stop-command").value ? [$("#stop-command").value] : []),
+  ...[...verifiedGestures].flatMap((key) => COMMAND_NAMES_BY_GESTURE[key]?.names ?? []),
+  ...(stopVerifiedLocally ? ["DETENER"] : []),
 ]).size;
 function updateGestureVerification() {
   $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos API verificados · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
@@ -84,7 +84,11 @@ function setCalibrationStatus(message, state = "pending") {
 function renderMapping() {
   const grid = $("#mapping-grid"); grid.replaceChildren(); mappingSelects.clear(); gestureStatusElements.clear();
   const stopSelect = $("#stop-command"); stopSelect.replaceChildren(new Option("Sin catálogo", "")); stopSelect.disabled = true;
-  if (!commands.length) { $("#catalog-status").textContent = "No hay movimientos activos disponibles para esta unidad."; return; }
+  if (!commands.length) {
+    $("#catalog-status").textContent = "Conecta tu cuenta para cargar los 12 comandos API y asignarlos. La prueba local de gestos funciona sin iniciar sesión.";
+    const note = document.createElement("p"); note.className = "subtle-message"; note.textContent = "Pulsa “Conectar cuenta” para cargar el catálogo real y habilitar las asignaciones."; grid.replaceChildren(note);
+    return;
+  }
   const choices = commands.map((c) => ({ id: String(c.id_comando), name: `${c.nombre} · código ${c.codigo}` }));
   for (const key of GESTURE_KEYS) {
     const card = document.createElement("article"); card.className = "mapping-card";
@@ -302,7 +306,7 @@ async function checkApiConnection() {
     button.textContent = "API conectada";
     log("Conexión pública con la API confirmada mediante GET /health; no se inició sesión.", "api");
     try { await loadCommandCatalog(); }
-    catch (catalogError) { $("#api-command-status").textContent = `La API responde, pero el catálogo no se pudo leer sin sesión: ${catalogError.message}`; $("#api-command-count").textContent = "Catálogo requiere acceso"; log(catalogError.message, "error"); }
+    catch (catalogError) { $("#api-command-status").textContent = `La API responde, pero el catálogo necesita sesión: ${catalogError.message}`; $("#api-command-count").textContent = "Inicia sesión para ver los comandos"; $("#catalog-status").textContent = "Conecta tu cuenta para cargar los 12 comandos API y asignarlos. La prueba local de gestos funciona sin iniciar sesión."; log(catalogError.message, "error"); }
   } catch (error) {
     apiError = true;
     const issue = apiErrorSummary(error);
@@ -394,7 +398,7 @@ async function init() {
     }
     else service("rds", "unknown", "Sin verificar por separado");
     try { await loadCommandCatalog(); }
-    catch (catalogError) { $("#api-command-status").textContent = `La API respondió /health, pero el catálogo no se pudo leer sin sesión: ${catalogError.message}`; $("#api-command-count").textContent = "Catálogo requiere acceso"; log(catalogError.message, "error"); }
+    catch (catalogError) { $("#api-command-status").textContent = `La API responde, pero el catálogo necesita sesión: ${catalogError.message}`; $("#api-command-count").textContent = "Inicia sesión para ver los comandos"; $("#catalog-status").textContent = "Conecta tu cuenta para cargar los 12 comandos API y asignarlos. La prueba local de gestos funciona sin iniciar sesión."; log(catalogError.message, "error"); }
   } catch (error) { const issue = apiErrorSummary(error); apiError = true; service("api", "error", issue.short); $("#api-check").title = issue.detail; service("rds", "unknown", "Sin verificar"); log(issue.detail, "error"); }
   service("wss", "offline", "Inicia sesión para conectar WSS"); updateSafety();
 }

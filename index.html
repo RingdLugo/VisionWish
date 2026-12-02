@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="./css/styles.css?v=13" />
-    <script type="module" src="./js/app.js?v=21"></script>
+    <script type="module" src="./js/app.js?v=22"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -113,7 +113,7 @@
         <section class="app-panel mapping-panel" id="panel-mapping" role="tabpanel" aria-labelledby="tab-mapping" hidden>
           <header class="panel-heading"><div><span class="eyebrow">CATÁLOGO REAL · MOVIMIENTOS ACTIVOS</span><h1>Gestos → comandos de CONTROL</h1><p>Las asignaciones sugeridas se calculan con los nombres reales devueltos por la API. Este mapa es de consulta y prueba local; no ejecuta órdenes.</p></div><button id="reload-catalog" class="button button-secondary" type="button">Actualizar catálogo</button></header>
           <div id="mapping-grid" class="mapping-grid" aria-live="polite"></div>
-          <div class="mapping-footer"><span id="catalog-status">Cargando el catálogo público de la API; no requiere cuenta.</span><label class="stop-map"><span><strong>DETENER prioritario</strong><small id="stop-verification">Se reconoce con ambos puños; no se envía sin sesión autorizada.</small></span><select id="stop-command" disabled><option value="">Cargando catálogo</option></select></label></div>
+          <div class="mapping-footer"><span id="catalog-status">Cargando catálogo de comandos…</span><label class="stop-map"><span><strong>DETENER prioritario</strong><small id="stop-verification">Se reconoce con ambos puños; no se envía sin sesión autorizada.</small></span><select id="stop-command" disabled><option value="">Cargando catálogo</option></select></label></div>
         </section>
 
         <section class="app-panel events-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden>
