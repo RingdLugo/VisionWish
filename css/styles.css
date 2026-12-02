@@ -164,7 +164,7 @@ select option{background:#fff;color:#34294b}
 
 /* Mantiene el tablero completo a 100 % de zoom en pantallas de escritorio. */
 @media(min-width:901px){
-  html{font-size:clamp(12px,.78vw,16px)}
+  html{font-size:clamp(11px,.58vw,12px)}
   .app-shell{--gap:clamp(.35rem,.48vw,.55rem);padding:var(--gap)}
   .camera-panel{gap:var(--gap);padding:var(--gap)}
   .camera-symbol{width:auto;height:auto;background:transparent;color:#b254ae;line-height:1}
