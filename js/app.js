@@ -3,7 +3,7 @@ import { ApiClient } from "./api-client.js?v=2";
 import { Camera } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
 import { GestureEngine, GESTURE_KEYS, COMMAND_NAMES_BY_GESTURE, suggestCommandId, findStopCommand, gestureBindingsForCommand, outputStateForGesture } from "./gesture-engine.js?v=3";
-import { WsClient } from "./ws-client.js?v=3";
+import { WsClient } from "./ws-client.js?v=4";
 import { CommandController } from "./command-controller.js?v=2";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=2";
 
@@ -387,7 +387,19 @@ controller.addEventListener("state", (event) => {
 ws.addEventListener("state", (event) => {
   const { state, message } = event.detail; service("wss", state, message);
   const intentionalClose = /Cambio de vehículo|Sesión cerrada|Página cerrada/.test(message);
-  if ((state === "offline" || state === "error") && !suppressWsReconnect && !stopped && !intentionalClose) { wssError = true; if (controller.armed) void controller.stop("WSS perdido · rearme manual requerido"); if (api.token && reconnectAttempts < 5) { clearTimeout(reconnectTimer); const delay = Math.min(1000 * (2 ** reconnectAttempts), 16000); reconnectAttempts += 1; reconnectTimer = setTimeout(() => ws.connect(vehicle?.id_vehiculo || Number($("#vehicle-id").value) || CONFIG.defaultVehicleId, api.token), delay); } }
+  if ((state === "offline" || state === "error") && !suppressWsReconnect && !stopped && !intentionalClose) {
+    wssError = true;
+    if (controller.armed) void controller.stop("WSS perdido · rearme manual requerido");
+    const authRejected = /WSS cerrado \(1008\)/.test(message);
+    if (authRejected) {
+      service("wss", "error", "Sesión WSS vencida o sin permiso; vuelve a iniciar sesión");
+    } else if (api.token) {
+      clearTimeout(reconnectTimer);
+      const delay = Math.min(1000 * (2 ** reconnectAttempts), 16000);
+      reconnectAttempts += 1;
+      reconnectTimer = setTimeout(() => ws.connect(vehicle?.id_vehiculo || Number($("#vehicle-id").value) || CONFIG.defaultVehicleId, api.token), delay);
+    }
+  }
   if (state === "online") { wssError = false; reconnectAttempts = 0; stopped = false; clearTimeout(reconnectTimer); }
   updateSafety();
 });

@@ -45,7 +45,11 @@ export class WsClient extends EventTarget {
     });
     socket.addEventListener("error", () => { if (generation === this.generation) this.#state("error", "Error WSS"); });
     socket.addEventListener("close", (event) => {
-      if (generation === this.generation) { this.connected = false; this.#state("offline", `WSS cerrado (${event.code})`); }
+      if (generation === this.generation) {
+        this.connected = false;
+        const reason = event.reason ? ` · ${event.reason}` : "";
+        this.#state("offline", `WSS cerrado (${event.code})${reason}`);
+      }
     });
     this.#state("checking", "Conectando WSS…");
   }
