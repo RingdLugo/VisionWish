@@ -181,7 +181,7 @@ async function loadVehicleAndCommands() {
   $("#rest-request-detail").textContent = "Sin solicitudes para esta unidad.";
   $("#wss-summary").textContent = "Sin recibir"; $("#event-status").textContent = "Sin eventos";
   $("#wss-event-time").textContent = "Sin mensajes en esta conexión."; $("#wss-payload").textContent = "Sin mensajes.";
-  ws.connect(id, api.token);
+  ws.connect(id);
   log(`Vehículo ${id} validado; catálogo con ${commands.length} comandos.`, "api");
 }
 
@@ -275,10 +275,12 @@ $("#reload-catalog").addEventListener("click", async () => { try { await loadCom
 $("#vehicle-id").addEventListener("change", async () => {
   try { await loadCommandCatalog(); }
   catch (error) { $("#api-command-status").textContent = error.message; $("#catalog-status").textContent = error.message; log(error.message, "error"); }
-  if (!api.token) return;
   await controller.stop("Cambio de unidad"); vehicle = null; commands = []; renderMapping(); $("#reload-catalog").disabled = false;
-  suppressWsReconnect = true; ws.disconnect("Cambio de unidad"); suppressWsReconnect = false; service("wss", "checking", "Validando unidad…");
-  try { await loadVehicleAndCommands(); } catch (error) { service("wss", "error", "Unidad no validada"); $("#catalog-status").textContent = error.message; log(error.message, "error"); updateSafety(); }
+  suppressWsReconnect = true; ws.disconnect("Cambio de vehículo"); suppressWsReconnect = false; service("wss", "checking", "Conectando sin token…");
+  ws.connect(Number($("#vehicle-id").value));
+  if (api.token) {
+    try { await loadVehicleAndCommands(); } catch (error) { $("#catalog-status").textContent = error.message; log(error.message, "error"); updateSafety(); }
+  }
 });
 $("#clear-log").addEventListener("click", () => $("#event-log").replaceChildren());
 
@@ -315,7 +317,7 @@ controller.addEventListener("state", (event) => {
 ws.addEventListener("state", (event) => {
   const { state, message } = event.detail; service("wss", state, message);
   const intentionalClose = /Cambio de vehículo|Sesión cerrada|Página cerrada/.test(message);
-  if ((state === "offline" || state === "error") && !suppressWsReconnect && !stopped && !intentionalClose) { wssError = true; if (controller.armed) void controller.stop("WSS perdido · rearme manual requerido"); if (api.token && reconnectAttempts < 5) { clearTimeout(reconnectTimer); const delay = Math.min(1000 * (2 ** reconnectAttempts), 16000); reconnectAttempts += 1; reconnectTimer = setTimeout(() => ws.connect(vehicle?.id_vehiculo ?? CONFIG.defaultVehicleId, api.token), delay); } }
+  if ((state === "offline" || state === "error") && !suppressWsReconnect && !stopped && !intentionalClose) { wssError = true; if (controller.armed) void controller.stop("WSS perdido · rearme manual requerido"); if (reconnectAttempts < 5) { clearTimeout(reconnectTimer); const delay = Math.min(1000 * (2 ** reconnectAttempts), 16000); reconnectAttempts += 1; reconnectTimer = setTimeout(() => ws.connect(vehicle?.id_vehiculo ?? CONFIG.defaultVehicleId), delay); } }
   if (state === "online") { wssError = false; reconnectAttempts = 0; stopped = false; clearTimeout(reconnectTimer); }
   updateSafety();
 });
@@ -334,6 +336,7 @@ window.addEventListener("pagehide", () => { stopped = true; clearTimeout(reconne
 
 async function init() {
   $("#vehicle-id").value = String(CONFIG.defaultVehicleId);
+  ws.connect(CONFIG.defaultVehicleId);
   const browser = await checkBrowser();
   if (browser.supported) {
     $("#browser-support").textContent = `Navegador compatible · cámara: ${browser.permission}. Pulsa “Iniciar cámara” para solicitar permiso.`;
@@ -354,6 +357,6 @@ async function init() {
     try { await loadCommandCatalog(); }
     catch (catalogError) { $("#api-command-status").textContent = `La API respondió /health, pero el catálogo no se pudo leer sin sesión: ${catalogError.message}`; $("#api-command-count").textContent = "Catálogo requiere acceso"; log(catalogError.message, "error"); }
   } catch (error) { const issue = apiErrorSummary(error); apiError = true; service("api", "error", issue.short); $("#api-check").title = issue.detail; service("rds", "unknown", "Sin verificar"); log(issue.detail, "error"); }
-  service("wss", "offline", "Requiere sesión autorizada"); updateSafety();
+  updateSafety();
 }
 void init();

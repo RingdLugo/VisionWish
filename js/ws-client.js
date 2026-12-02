@@ -1,13 +1,12 @@
 import { CONFIG } from "../config.js";
 
-/** Canal WSS para navegador; el token se envía en el primer mensaje, nunca en la URL. */
+/** Canal WSS público de monitoreo configurado para esta práctica. */
 export class WsClient extends EventTarget {
-  constructor() { super(); this.socket = null; this.vehicleId = null; this.generation = 0; this.authenticated = false; }
-  get isOpen() { return this.socket?.readyState === WebSocket.OPEN && this.authenticated; }
+  constructor() { super(); this.socket = null; this.vehicleId = null; this.generation = 0; }
+  get isOpen() { return this.socket?.readyState === WebSocket.OPEN; }
 
-  connect(vehicleId, accessToken) {
+  connect(vehicleId) {
     this.disconnect("Cambio de vehículo", true);
-    if (!accessToken) { this.#state("offline", "Inicia sesión para autenticar WSS"); return; }
     const generation = ++this.generation;
     this.vehicleId = Number(vehicleId);
     const url = `${CONFIG.websocketBaseUrl}/${encodeURIComponent(this.vehicleId)}`;
@@ -17,16 +16,10 @@ export class WsClient extends EventTarget {
     this.socket = socket;
     socket.addEventListener("open", () => {
       if (generation !== this.generation) return;
-      try {
-        socket.send(JSON.stringify({ access_token: accessToken }));
-        this.#state("checking", "WSS abierto · validando sesión");
-      } catch {
-        this.#state("error", "No se pudo autenticar el WSS"); socket.close();
-      }
+      this.#state("online", "WSS conectado · sin token");
     });
     socket.addEventListener("message", async (event) => {
       if (generation !== this.generation) return;
-      if (!this.authenticated) { this.authenticated = true; this.#state("online", "Sesión WSS autenticada"); }
       const raw = typeof event.data === "string" ? event.data
         : event.data instanceof Blob ? await event.data.text()
           : event.data instanceof ArrayBuffer ? new TextDecoder().decode(event.data) : String(event.data);
@@ -46,7 +39,6 @@ export class WsClient extends EventTarget {
 
   disconnect(reason = "Desconectado", silent = false) {
     this.generation += 1;
-    this.authenticated = false;
     const socket = this.socket;
     this.socket = null;
     if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, reason.slice(0, 100));
