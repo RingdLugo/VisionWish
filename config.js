@@ -27,9 +27,8 @@ export const CONFIG = Object.freeze({
   tiltSideThresholdDeg: 12,
   tiltNeutralDeadzoneDeg: 6,
   tiltAxisDominanceMarginDeg: 5,
+  tiltPalaThresholdDeg: 24,
+  tiltPalaReleaseDeg: 8,
   yawRotateThresholdDeg: 20,
   yawNeutralDeadzoneDeg: 8,
-  shakeUpDownThresholdMs2: 5,
-  shakeCalmThresholdMs2: 2.5,
-  shakeCooldownMs: 850,
 });

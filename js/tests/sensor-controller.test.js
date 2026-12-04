@@ -122,7 +122,7 @@ test("controlador evita ráfagas con cooldown y no reproduce comandos pendientes
         return { status: 200, data: {} };
       },
     },
-    getCommandId: (key) => (key === "shake-up" ? 18 : 14),
+    getCommandId: (key) => (key === "tilt-pala-up" ? 18 : 14),
     getStopCommandId: () => 99,
     getReady: () => true,
     stableMs: 0,
@@ -134,7 +134,7 @@ test("controlador evita ráfagas con cooldown y no reproduce comandos pendientes
 
   try {
     controller.start();
-    controller.update(sensorFrame({ key: "shake-up", transient: true }), 100);
+    controller.update(sensorFrame({ key: "tilt-pala-up" }), 100);
     await new Promise((resolve) => setImmediate(resolve));
     // Fallo REST desarma y no deja orden pendiente para reproducir al rearmar.
     assert.equal(controller.armed, false);
@@ -151,12 +151,12 @@ test("controlador evita ráfagas con cooldown y no reproduce comandos pendientes
     assert.deepEqual(sent, [14]);
 
     // Intenta enviar otro comando dentro de cooldownMs (400ms): bloquea ráfaga.
-    controller.update(sensorFrame({ key: "shake-up", transient: true }), 750);
+    controller.update(sensorFrame({ key: "tilt-pala-up" }), 750);
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(sent, [14]);
 
     // Pasado el cooldown sí permite enviar.
-    controller.update(sensorFrame({ key: "shake-up", transient: true }), 1050);
+    controller.update(sensorFrame({ key: "tilt-pala-up" }), 1050);
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(sent, [14, 18]);
   } finally {

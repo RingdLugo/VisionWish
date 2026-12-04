@@ -13,7 +13,7 @@ export function checkMotionSupport(env = globalThis) {
     hasOrientation,
     hasMotion,
     requiresPermission,
-    supported: secure && (hasOrientation || hasMotion),
+    supported: secure && hasOrientation,
   };
 }
 
@@ -56,15 +56,11 @@ export class PhoneSensors extends EventTarget {
       throw new Error("Se requiere HTTPS o localhost para acceder a los sensores del teléfono.");
     }
     if (!support.supported) {
-      throw new Error("Este navegador no expone DeviceOrientation ni DeviceMotion.");
+      throw new Error("Este navegador no expone DeviceOrientation para leer la posición del teléfono.");
     }
 
-    this.#emitState("checking", "Solicitando acceso a sensores…");
+    this.#emitState("checking", "Solicitando acceso a la orientación del teléfono…");
     try {
-      if (typeof this.target.DeviceMotionEvent?.requestPermission === "function") {
-        const res = await this.target.DeviceMotionEvent.requestPermission();
-        if (res !== "granted") throw new Error("Permiso de acelerómetro/giroscopio denegado.");
-      }
       if (typeof this.target.DeviceOrientationEvent?.requestPermission === "function") {
         const res = await this.target.DeviceOrientationEvent.requestPermission();
         if (res !== "granted") throw new Error("Permiso de orientación denegado.");
@@ -73,6 +69,16 @@ export class PhoneSensors extends EventTarget {
       const msg = error?.message || "No se otorgó permiso para leer los sensores.";
       this.#emitState("error", msg);
       throw new Error(msg);
+    }
+
+    let motionPermission = "available";
+    try {
+      if (typeof this.target.DeviceMotionEvent?.requestPermission === "function") {
+        const res = await this.target.DeviceMotionEvent.requestPermission();
+        motionPermission = res === "granted" ? "granted" : "denied";
+      }
+    } catch {
+      motionPermission = "denied";
     }
 
     this.active = true;
@@ -88,7 +94,9 @@ export class PhoneSensors extends EventTarget {
     this.target.addEventListener("deviceorientation", this.#onOrientation);
     this.target.addEventListener("devicemotion", this.#onMotion);
     this.watchdog = setInterval(() => this.#checkWatchdog(), 80);
-    this.#emitState("checking", "Esperando lecturas del teléfono…");
+    this.#emitState("checking", motionPermission === "denied"
+      ? "Orientación activa; aceleración no autorizada. Los movimientos por inclinación siguen disponibles."
+      : "Esperando orientación del teléfono…");
   }
 
   stop(reason = "Sensores detenidos") {
@@ -135,7 +143,6 @@ export class PhoneSensors extends EventTarget {
     if (!acceleration && !accelerationIncludingGravity) return;
 
     const now = this.clock();
-    const wasOnline = this.lastValidAt !== null && !this.lostReported;
     this.lastMotion = {
       acceleration,
       accelerationIncludingGravity,
@@ -143,35 +150,26 @@ export class PhoneSensors extends EventTarget {
       interval: typeof event?.interval === "number" && Number.isFinite(event.interval) ? event.interval : null,
     };
     this.lastMotionAt = now;
-    this.lastValidAt = now;
     this.sampleCount += 1;
-    this.lostReported = false;
-    if (!wasOnline) this.#emitState("online", "Lecturas activas · solo local");
     this.#emitReading(now);
   };
 
   #checkWatchdog() {
     if (!this.active) return;
     const now = this.clock();
-    if (this.lastOrientationAt === null || this.lastMotionAt === null) {
+    if (this.lastOrientationAt === null) {
       if (now - this.startedAt > this.startupGraceMs && !this.lostReported) {
         this.lostReported = true;
-        const missing = this.lastOrientationAt === null && this.lastMotionAt === null
-          ? "orientación y aceleración"
-          : this.lastOrientationAt === null ? "orientación" : "aceleración";
-        const message = `Sin lecturas de ${missing} (usa un teléfono real con sensores activos).`;
+        const message = "Sin lecturas de orientación (usa un teléfono real con sensores activos).";
         this.#emitState("error", message);
         this.dispatchEvent(new CustomEvent("loss", { detail: { message, timestamp: now, reason: "no-initial-data" } }));
       }
       return;
     }
     const orientationStale = now - this.lastOrientationAt > this.lossMs;
-    const motionStale = now - this.lastMotionAt > this.lossMs;
-    if ((orientationStale || motionStale) && !this.lostReported) {
+    if (orientationStale && !this.lostReported) {
       this.lostReported = true;
-      const missing = orientationStale && motionStale ? "orientación y aceleración"
-        : orientationStale ? "orientación" : "aceleración";
-      const message = `Pérdida de lecturas de ${missing} (> ${this.lossMs} ms).`;
+      const message = `Pérdida de lecturas de orientación (> ${this.lossMs} ms).`;
       this.#emitState("error", message);
       this.dispatchEvent(new CustomEvent("loss", { detail: { message, timestamp: now, reason: "sensor-timeout" } }));
     }
@@ -186,7 +184,9 @@ export class PhoneSensors extends EventTarget {
         sampleCount: this.sampleCount,
         orientationAgeMs: this.lastOrientationAt === null ? null : now - this.lastOrientationAt,
         motionAgeMs: this.lastMotionAt === null ? null : now - this.lastMotionAt,
-        sensorHealthy: !this.lostReported && this.lastOrientation !== null && this.lastMotion !== null,
+        orientationHealthy: !this.lostReported && this.lastOrientation !== null,
+        motionHealthy: this.lastMotion !== null && this.lastMotionAt !== null && now - this.lastMotionAt <= this.lossMs,
+        sensorHealthy: !this.lostReported && this.lastOrientation !== null,
       },
     }));
   }

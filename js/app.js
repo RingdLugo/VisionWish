@@ -11,7 +11,7 @@ import {
   gestureBindingsForCommand,
   outputStateForGesture,
 } from "./gesture-engine.js?v=3";
-import { PhoneSensors, checkMotionSupport } from "./phone-sensors.js?v=1";
+import { PhoneSensors, checkMotionSupport } from "./phone-sensors.js?v=2";
 import {
   MotionSensorEngine,
   MOTION_KEYS,
@@ -20,8 +20,8 @@ import {
   suggestMotionCommandId,
   motionBindingsForCommand,
   outputStateForMotionKey,
-} from "./motion-sensor-engine.js?v=4";
-import { updateSensorVisualizer } from "./sensor-visualizer.js?v=2";
+} from "./motion-sensor-engine.js?v=5";
+import { updateSensorVisualizer } from "./sensor-visualizer.js?v=3";
 import { WsClient } from "./ws-client.js?v=4";
 import { CommandController } from "./command-controller.js?v=4";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=3";
@@ -161,7 +161,7 @@ function updateSensorFeedback(frame) {
   const feedback = $("#sensor-test-feedback");
   if (!$("#local-mode").checked) { feedback.textContent = "Modo local desactivado · el envío REST está sujeto a control armado."; return; }
   if (!sensors.active) { feedback.textContent = "Inicia los sensores en un teléfono real (HTTPS o localhost) para calibrar y probar movimientos."; return; }
-  if (!frame?.sensorHealthy) { feedback.textContent = "Esperando lecturas completas de orientación y aceleración del teléfono."; return; }
+  if (!frame?.sensorHealthy) { feedback.textContent = "Esperando orientación β/γ del teléfono. La aceleración es una lectura adicional."; return; }
   if (!motionEngine.calibration) { feedback.textContent = "Sostén el teléfono en postura cómoda y pulsa “Calibrar postura neutra”."; return; }
   if (frame.conflict) { feedback.textContent = `${frame.reason}. Regresa a postura neutra sin combinar ejes.`; return; }
   if (frame.key) {
@@ -172,7 +172,7 @@ function updateSensorFeedback(frame) {
   }
   feedback.textContent = verifiedMotions.size > 0 && !stopMotionVerifiedLocally
     ? "Posición neutral detectada · mantén un instante para verificar DETENER al regresar."
-    : "Posición neutral (DETENER). Inclina, rota α, sacude ↑/↓ y prueba los tres controles táctiles.";
+    : "Posición neutral (DETENER). Inclina poco para el carrito, más para la pala, rota α para la cabina y prueba los controles táctiles.";
 }
 
 function apiErrorSummary(error) {
@@ -257,7 +257,7 @@ function syncCalibrationBannerForSource() {
   if (activeSource === "sensors") {
     setCalibrationStatus(
       motionEngine.calibration
-        ? "Calibrada · postura neutra de sensores lista. Prueba inclinaciones, rotaciones y sacudidas en modo local."
+        ? "Calibrada · postura neutra de sensores lista. Prueba inclinaciones y rotaciones en modo local."
         : "Calibración pendiente · inicia sensores, sostén el teléfono neutro y pulsa “Calibrar postura neutra”.",
       motionEngine.calibration ? "ready" : "pending",
     );
@@ -645,8 +645,8 @@ sensors.addEventListener("reading", (event) => {
   lastSensorSample = event.detail;
   if (activeSource !== "sensors") return;
   $("#sensor-health-badge").textContent = event.detail.sensorHealthy
-    ? `Lecturas ok (${event.detail.sampleCount})`
-    : "Esperando par IMU";
+    ? event.detail.motionHealthy ? `Orientación + aceleración (${event.detail.sampleCount})` : "Orientación activa · aceleración n/d"
+    : "Esperando orientación";
   lastSensorFrame = motionEngine.detect(event.detail);
   updateSensorVisualizer(sensorVisualElements, lastSensorFrame, event.detail);
   verifySensorsLocally(lastSensorFrame);
@@ -878,11 +878,11 @@ async function init() {
   const motionSupport = checkMotionSupport();
   if (motionSupport.supported) {
     $("#sensor-support").textContent = motionSupport.requiresPermission
-      ? "Sensores compatibles (iOS/Safari): pulsa “Iniciar sensores” para solicitar permiso de movimiento y orientación."
-      : "Navegador compatible con sensores de orientación y aceleración. Pulsa “Iniciar sensores” en un teléfono real.";
+      ? "Sensor de orientación compatible (iOS/Safari): pulsa “Iniciar sensores” para dar permiso. La aceleración es opcional."
+      : "Navegador compatible con orientación α, β y γ. La aceleración se muestra si el teléfono la ofrece.";
     service("sensors", "offline", "Listos · falta iniciar");
   } else {
-    const issue = motionSupport.secure ? "API de sensores no disponible" : "Se requiere HTTPS o localhost";
+    const issue = motionSupport.secure ? "Orientación del dispositivo no disponible" : "Se requiere HTTPS o localhost";
     $("#sensor-support").textContent = `No se pueden usar sensores de movimiento: ${issue}.`;
     service("sensors", "error", issue);
     $("#sensors-start").disabled = true;

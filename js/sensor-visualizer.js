@@ -4,7 +4,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const fmtDeg = (value) => (Number.isFinite(value) ? `${value >= 0 ? "+" : ""}${value.toFixed(1)}°` : "—");
 const fmtAcc = (value) => (Number.isFinite(value) ? value.toFixed(2) : "—");
 
-/** Actualiza el horizonte de inclinación, aguja de rotación y medidor de sacudida vertical. */
+/** Actualiza el horizonte de inclinación, aguja de rotación y lectura de aceleración. */
 export function updateSensorVisualizer(elements, frame, sample) {
   const {
     stage,
@@ -58,10 +58,10 @@ export function updateSensorVisualizer(elements, frame, sample) {
   }
 
   if (accelFill) {
-    const thresh = CONFIG.shakeUpDownThresholdMs2;
-    const pct = clamp((Math.abs(vAcc) / (thresh * 1.35)) * 100, 0, 100);
+    const accelDisplayScale = 8;
+    const pct = clamp((Math.abs(vAcc) / accelDisplayScale) * 100, 0, 100);
     accelFill.style.width = `${pct.toFixed(1)}%`;
-    accelFill.dataset.level = Math.abs(vAcc) >= thresh
+    accelFill.dataset.level = Math.abs(vAcc) >= 5
       ? (vAcc >= 0 ? "up" : "down")
       : "calm";
   }

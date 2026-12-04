@@ -65,8 +65,8 @@ test("los 9 movimientos de la excavadora (8 activos + neutral DETENER) se asocia
   assert.equal(suggestMotionCommandId("tilt-forward", commands), 10);
   assert.equal(suggestMotionCommandId("rotate-left", commands), 16);
   assert.equal(suggestMotionCommandId("rotate-right", commands), 17);
-  assert.equal(suggestMotionCommandId("shake-up", commands), 14);
-  assert.equal(suggestMotionCommandId("shake-down", commands), 15);
+  assert.equal(suggestMotionCommandId("tilt-pala-up", commands), 14);
+  assert.equal(suggestMotionCommandId("tilt-pala-down", commands), 15);
   assert.equal(motionBindingsForCommand(stop)[0].key, "stop");
 });
 
@@ -99,23 +99,20 @@ test("detecta conflictos ante inclinación + rotación o inclinación diagonal a
   assert.equal(diagonal.key, null);
 });
 
-test("proyección vertical distingue sacudida arriba/abajo y bloquea rebote inmediato", () => {
+test("sube y baja la pala con una inclinación más marcada y funciona sin acelerómetro", () => {
   const engine = new MotionSensorEngine();
   engine.calibrate(makeSample({ alpha: 0, beta: 0, gamma: 0 }));
   assert.ok(computeVerticalAcceleration({ x: 0, y: 0, z: 13 }, engine.calibration) > 12);
+  assert.equal(engine.detect(makeSample({ alpha: 0, beta: -15 }), 100).key, "tilt-forward");
+  assert.equal(engine.detect(makeSample({ alpha: 0, beta: -27 }), 200).key, "tilt-pala-up");
+  assert.equal(engine.detect(makeSample({ alpha: 0, beta: 0 }), 300).key, null);
+  assert.equal(engine.detect(makeSample({ alpha: 0, beta: 15 }), 400).key, "tilt-back");
+  assert.equal(engine.detect(makeSample({ alpha: 0, beta: 27 }), 500).key, "tilt-pala-down");
 
-  // Sacudida hacia arriba
-  const up = engine.detect(makeSample({ alpha: 0, beta: 0, gamma: 0, az: 14 }), 100);
-  assert.equal(up.key, "shake-up");
-  assert.equal(up.transient, true);
-
-  // Rebote inmediato en dirección opuesta NO debe disparar shake-down
-  const rebound = engine.detect(makeSample({ alpha: 0, beta: 0, gamma: 0, az: -14 }), 180);
-  assert.equal(rebound.key, null);
-
-  // Vuelve a calma y pasa cooldown -> permite sacudida hacia abajo
-  engine.detect(makeSample({ alpha: 0, beta: 0, gamma: 0, az: 0.5 }), 1000);
-  const down = engine.detect(makeSample({ alpha: 0, beta: 0, gamma: 0, az: -14 }), 1100);
-  assert.equal(down.key, "shake-down");
-  assert.equal(down.transient, true);
+  const withoutAccelerometer = makeSample({ alpha: 0, beta: -15 });
+  withoutAccelerometer.motion = null;
+  const frame = engine.detect(withoutAccelerometer, 600);
+  assert.equal(frame.sensorHealthy, true);
+  assert.equal(frame.key, "tilt-forward");
+  assert.equal(frame.acceleration, null);
 });

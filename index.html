@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="./css/styles.css?v=17" />
-    <script type="module" src="./js/app.js?v=38"></script>
+    <script type="module" src="./js/app.js?v=39"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -83,7 +83,7 @@
                     <div id="sensor-accel-fill" class="accel-fill" data-level="calm"></div>
                   </div>
                 </div>
-                <p class="sensor-hint-pill">Inclina (orugas) · Rota α (cabina) · Sacude ↑/↓ (pala) · Neutral → Detener</p>
+                <p class="sensor-hint-pill">Inclina poco (carrito) · inclina más (pala) · rota α (cabina) · Neutral → Detener</p>
               </div>
             </div>
 
@@ -113,7 +113,7 @@
 
           <section class="sensor-extra-controls" aria-labelledby="sensor-extra-title">
             <header><span class="eyebrow">COMANDOS TÁCTILES</span><h2 id="sensor-extra-title">Sonido, modo y LED</h2></header>
-            <p>Los ocho movimientos usan inclinación, rotación y sacudidas. Estos tres comandos completan el catálogo de 12 junto con DETENER.</p>
+            <p>Los ocho movimientos sensoriales usan inclinación y rotación: inclina poco para el carrito y más para la pala. Estos tres botones completan los 12 comandos junto con DETENER.</p>
             <div id="sensor-extra-buttons" class="sensor-extra-buttons" aria-live="polite">
               <span class="subtle-message">Conecta tu cuenta para cargar los comandos disponibles.</span>
             </div>
@@ -122,7 +122,7 @@
 
           <aside class="sensor-legend" aria-label="Movimientos del teléfono y acción en la excavadora">
             <span class="eyebrow">5.2 ELECTRÓNICA SENSORIAL · EXCAVADORA IoT</span>
-            <p><strong>Inclinaciones (β, γ):</strong> avanzan, retroceden y giran orugas. <strong>Rotación horizontal (α):</strong> gira la cabina izquierda/derecha. <strong>Sacudida ↑ / ↓:</strong> sube o baja la pala. <strong>Regresar a neutral:</strong> envía <code>DETENER</code>.</p>
+            <p><strong>Inclinación adelante/atrás (β):</strong> poco inclinado avanza o retrocede; más inclinado sube o baja la pala. <strong>Inclinación lateral (γ):</strong> gira las orugas. <strong>Rotación (α):</strong> gira la cabina. <strong>Neutral:</strong> envía <code>DETENER</code>.</p>
             <p id="sensor-verification" class="gesture-verification" role="status" aria-live="polite">0 / 11 acciones verificadas · DETENER pendiente</p>
             <p id="sensor-test-feedback" class="gesture-test-feedback" role="status" aria-live="polite">Inicia los sensores en un teléfono real (HTTPS o localhost) para calibrar y probar movimientos.</p>
             <section class="gesture-guide" aria-labelledby="sensor-guide-title">
@@ -137,8 +137,8 @@
                     <tr><th>Inclinar a la derecha</th><td>Girar orugas a la derecha (<code>GIRAR_DERECHA</code>)</td><td>Gamma (γ)</td></tr>
                     <tr><th>Rotar a la izquierda</th><td>Girar cabina a la izquierda (<code>PALA_IZQUIERDA</code>)</td><td>Alpha (α)</td></tr>
                     <tr><th>Rotar a la derecha</th><td>Girar cabina a la derecha (<code>PALA_DERECHA</code>)</td><td>Alpha (α)</td></tr>
-                    <tr><th>Sacudir hacia arriba</th><td>Subir la pala (<code>SUBIR_PALA</code>)</td><td>Acelerómetro (↑)</td></tr>
-                    <tr><th>Sacudir hacia abajo</th><td>Bajar la pala (<code>BAJAR_PALA</code>)</td><td>Acelerómetro (↓)</td></tr>
+                    <tr><th>Inclinar más hacia adelante</th><td>Subir la pala (<code>SUBIR_PALA</code>)</td><td>Beta (β) marcada</td></tr>
+                    <tr><th>Inclinar más hacia atrás</th><td>Bajar la pala (<code>BAJAR_PALA</code>)</td><td>Beta (β) marcada</td></tr>
                     <tr><th>Botón táctil · sonido</th><td>Activar / apagar sonido (<code>ACTIVAR_SONIDO</code>)</td><td>Control táctil</td></tr>
                     <tr><th>Botón táctil · modo</th><td>Activar modo (<code>ACTIVAR_MODO</code>)</td><td>Control táctil</td></tr>
                     <tr><th>Botón táctil · LED</th><td>Encender / apagar LED (<code>ENCENDER_LED</code>)</td><td>Control táctil</td></tr>
@@ -205,7 +205,7 @@
         <section class="app-panel mapping-panel" id="panel-mapping" role="tabpanel" aria-labelledby="tab-mapping" hidden>
           <header class="panel-heading"><div><span class="eyebrow">CATÁLOGO REAL · MOVIMIENTOS ACTIVOS</span><h1 id="mapping-title">Movimientos → comandos del catálogo</h1><p>Las asignaciones sugeridas se calculan con los nombres reales devueltos por la API para la fuente activa. No ejecuta órdenes físicas.</p></div><button id="reload-catalog" class="button button-secondary" type="button">Actualizar catálogo</button></header>
           <div id="mapping-grid" class="mapping-grid" aria-live="polite"></div>
-          <div class="mapping-footer"><span id="catalog-status">Cargando catálogo de comandos…</span><label class="stop-map"><span><strong>DETENER prioritario</strong><small id="stop-verification">Se reconoce por sacudida fuerte o ambos puños; no se envía sin sesión autorizada.</small></span><select id="stop-command" disabled><option value="">Cargando catálogo</option></select></label></div>
+          <div class="mapping-footer"><span id="catalog-status">Cargando catálogo de comandos…</span><label class="stop-map"><span><strong>DETENER prioritario</strong><small id="stop-verification">Regresa a neutral en sensores o cierra ambos puños en cámara.</small></span><select id="stop-command" disabled><option value="">Cargando catálogo</option></select></label></div>
         </section>
 
         <section class="app-panel events-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden>

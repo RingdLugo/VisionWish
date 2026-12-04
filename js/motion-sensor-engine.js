@@ -9,8 +9,8 @@ export const MOTION_KEYS = Object.freeze([
   "tilt-right",
   "rotate-left",
   "rotate-right",
-  "shake-up",
-  "shake-down",
+  "tilt-pala-up",
+  "tilt-pala-down",
 ]);
 
 /** Acciones del catálogo disponibles desde la pestaña sensorial: 8 IMU + 3 táctiles. */
@@ -29,8 +29,8 @@ export const COMMAND_NAMES_BY_MOTION = Object.freeze({
   "tilt-right": Object.freeze({ names: ["GIRAR_DERECHA"] }),
   "rotate-left": Object.freeze({ names: ["PALA_IZQUIERDA"] }),
   "rotate-right": Object.freeze({ names: ["PALA_DERECHA"] }),
-  "shake-up": Object.freeze({ names: ["SUBIR_PALA"] }),
-  "shake-down": Object.freeze({ names: ["BAJAR_PALA"] }),
+  "tilt-pala-up": Object.freeze({ names: ["SUBIR_PALA"] }),
+  "tilt-pala-down": Object.freeze({ names: ["BAJAR_PALA"] }),
   "touch-sound": Object.freeze({ names: ["ACTIVAR_SONIDO"] }),
   "touch-mode": Object.freeze({ names: ["ACTIVAR_MODO"] }),
   "touch-led": Object.freeze({ names: ["ENCENDER_LED"] }),
@@ -43,8 +43,8 @@ const MOTION_LABELS = Object.freeze({
   "tilt-right": "Inclinar derecha (γ) → Girar orugas derecha",
   "rotate-left": "Rotar izquierda (α) → Girar cabina izquierda",
   "rotate-right": "Rotar derecha (α) → Girar cabina derecha",
-  "shake-up": "Sacudir arriba (↑ accel) → Subir pala",
-  "shake-down": "Sacudir abajo (↓ accel) → Bajar pala",
+  "tilt-pala-up": "Inclinar más hacia adelante (β) → Subir pala",
+  "tilt-pala-down": "Inclinar más hacia atrás (β) → Bajar pala",
   "touch-sound": "Control táctil → Activar / apagar sonido",
   "touch-mode": "Control táctil → Activar modo",
   "touch-led": "Control táctil → Encender / apagar LED",
@@ -119,13 +119,15 @@ export function interpretMotionPose({ deltas, config = CONFIG, previousMotion = 
   if (!deltas) return { motion: null, conflict: false, reason: "Sin deltas de orientación" };
   const pitchOn = config.tiltForwardThresholdDeg ?? CONFIG.tiltForwardThresholdDeg;
   const backOn = config.tiltBackThresholdDeg ?? CONFIG.tiltBackThresholdDeg;
+  const palaOn = config.tiltPalaThresholdDeg ?? CONFIG.tiltPalaThresholdDeg;
+  const palaRelease = config.tiltPalaReleaseDeg ?? CONFIG.tiltPalaReleaseDeg;
   const sideOn = config.tiltSideThresholdDeg ?? CONFIG.tiltSideThresholdDeg;
   const tiltOff = config.tiltNeutralDeadzoneDeg ?? CONFIG.tiltNeutralDeadzoneDeg;
   const margin = config.tiltAxisDominanceMarginDeg ?? CONFIG.tiltAxisDominanceMarginDeg;
   const yawOn = config.yawRotateThresholdDeg ?? CONFIG.yawRotateThresholdDeg;
   const yawOff = config.yawNeutralDeadzoneDeg ?? CONFIG.yawNeutralDeadzoneDeg;
 
-  const prevIsPitch = previousMotion === "tilt-forward" || previousMotion === "tilt-back";
+  const prevIsPitch = ["tilt-forward", "tilt-back", "tilt-pala-up", "tilt-pala-down"].includes(previousMotion);
   const prevIsRoll = previousMotion === "tilt-left" || previousMotion === "tilt-right";
   const prevIsYaw = previousMotion === "rotate-left" || previousMotion === "rotate-right";
 
@@ -135,8 +137,12 @@ export function interpretMotionPose({ deltas, config = CONFIG, previousMotion = 
   const rightThresh = previousMotion === "tilt-right" ? tiltOff : sideOn;
   const yawThresh = prevIsYaw ? yawOff : yawOn;
 
-  const pitchCandidate = deltas.deltaBeta <= -forwardThresh ? "tilt-forward"
-    : deltas.deltaBeta >= backThresh ? "tilt-back" : null;
+  const pitchCandidate = deltas.deltaBeta <= -palaOn ? "tilt-pala-up"
+    : deltas.deltaBeta >= palaOn ? "tilt-pala-down"
+      : previousMotion === "tilt-pala-up" && deltas.deltaBeta < -palaRelease ? "tilt-pala-up"
+        : previousMotion === "tilt-pala-down" && deltas.deltaBeta > palaRelease ? "tilt-pala-down"
+          : deltas.deltaBeta <= -forwardThresh ? "tilt-forward"
+            : deltas.deltaBeta >= backThresh ? "tilt-back" : null;
   const rollCandidate = deltas.deltaGamma <= -leftThresh ? "tilt-left"
     : deltas.deltaGamma >= rightThresh ? "tilt-right" : null;
   const yawCandidate = deltas.yawAvailable
@@ -175,14 +181,10 @@ export class MotionSensorEngine {
     this.config = { ...CONFIG, ...config };
     this.calibration = null;
     this.previousMotion = null;
-    this.shakeRefractoryUntil = 0;
-    this.waitForCalm = false;
   }
 
   reset() {
     this.previousMotion = null;
-    this.shakeRefractoryUntil = 0;
-    this.waitForCalm = false;
   }
 
   calibrate(sample) {
@@ -191,32 +193,30 @@ export class MotionSensorEngine {
     if (!ori || !Number.isFinite(ori.beta) || !Number.isFinite(ori.gamma)) {
       return { ok: false, message: "Faltan lecturas válidas de orientación (β y γ) para calibrar." };
     }
-    const hasLinear = mot?.acceleration && [mot.acceleration.x, mot.acceleration.y, mot.acceleration.z].every(Number.isFinite);
     const withG = mot?.accelerationIncludingGravity;
     const hasGravity = withG && [withG.x, withG.y, withG.z].every(Number.isFinite);
-    if (!hasLinear && !hasGravity) {
-      return { ok: false, message: "Faltan lecturas válidas de aceleración para calibrar." };
-    }
     this.calibration = {
       alpha: Number.isFinite(ori.alpha) ? ori.alpha : null,
       beta: ori.beta,
       gamma: ori.gamma,
-      gravityBaseline: hasGravity ? { x: withG.x, y: withG.y, z: withG.z } : { x: 0, y: 0, z: 9.81 },
+      gravityBaseline: hasGravity ? { x: withG.x, y: withG.y, z: withG.z } : null,
       calibratedAt: Date.now(),
     };
     this.reset();
     return {
       ok: true,
       message: Number.isFinite(ori.alpha)
-        ? "Postura neutra calibrada (orientación α/β/γ y aceleración)."
-        : "Postura neutra calibrada en inclinación y aceleración (este dispositivo no reporta α).",
+        ? "Orientación α/β/γ calibrada; aceleración es solo una lectura adicional."
+        : "Orientación β/γ calibrada. Este teléfono no entrega α para girar la cabina.",
     };
   }
 
   detect(sample, now = performance.now()) {
-    const sensorHealthy = Boolean(sample?.sensorHealthy && sample?.orientation && sample?.motion);
-    const linearAccel = extractLinearAcceleration(sample?.motion, this.calibration?.gravityBaseline);
-    if (!sensorHealthy || !linearAccel) {
+    const sensorHealthy = Boolean(sample?.sensorHealthy && sample?.orientation);
+    const linearAccel = sample?.motionHealthy === false
+      ? null
+      : extractLinearAcceleration(sample?.motion, this.calibration?.gravityBaseline);
+    if (!sensorHealthy) {
       this.previousMotion = null;
       return {
         key: null,
@@ -230,8 +230,8 @@ export class MotionSensorEngine {
         acceleration: linearAccel,
         verticalAccel: 0,
         orientation: sample?.orientation ?? null,
-        label: "Sin lecturas completas de sensores",
-        reason: "Sensores incompletos o perdidos",
+        label: "Sin lectura de orientación del teléfono",
+        reason: "Se perdió la lectura de orientación",
       };
     }
 
@@ -255,55 +255,7 @@ export class MotionSensorEngine {
 
     const deltas = computeOrientationDeltas(sample.orientation, this.calibration);
     const pose = interpretMotionPose({ deltas, config: this.config, previousMotion: this.previousMotion });
-    const verticalAccel = computeVerticalAcceleration(linearAccel, this.calibration);
-    const mag = linearAccel.magnitude;
-
-    if (this.waitForCalm && mag <= this.config.shakeCalmThresholdMs2) {
-      this.waitForCalm = false;
-    }
-
-    const shakeThresh = this.config.shakeUpDownThresholdMs2 ?? CONFIG.shakeUpDownThresholdMs2;
-    if (!this.waitForCalm && now >= this.shakeRefractoryUntil && Math.abs(verticalAccel) >= shakeThresh) {
-      // Bloquea el rebote inmediato para que la desaceleración opuesta no dispare la sacudida contraria.
-      this.waitForCalm = true;
-      this.shakeRefractoryUntil = now + (this.config.shakeCooldownMs ?? CONFIG.shakeCooldownMs);
-      if (pose.conflict || pose.motion) {
-        this.previousMotion = null;
-        return {
-          key: null,
-          calibrated: true,
-          sensorHealthy: true,
-          ambiguous: true,
-          conflict: true,
-          emergencyStop: false,
-          transient: false,
-          deltas,
-          acceleration: linearAccel,
-          verticalAccel,
-          orientation: sample.orientation,
-          label: "Conflicto · sacudida junto con inclinación/rotación",
-          reason: "Conflicto: sacudida con inclinación/rotación simultánea",
-        };
-      }
-      const key = verticalAccel > 0 ? "shake-up" : "shake-down";
-      this.previousMotion = null;
-      return {
-        key,
-        calibrated: true,
-        sensorHealthy: true,
-        ambiguous: false,
-        conflict: false,
-        emergencyStop: false,
-        transient: true,
-        deltas,
-        acceleration: linearAccel,
-        verticalAccel,
-        orientation: sample.orientation,
-        label: this.label(key),
-        reason: null,
-      };
-    }
-
+    const verticalAccel = linearAccel ? computeVerticalAcceleration(linearAccel, this.calibration) : 0;
     if (pose.conflict) {
       this.previousMotion = null;
       return {
