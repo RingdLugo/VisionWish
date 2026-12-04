@@ -1,7 +1,7 @@
 import { CONFIG } from "../config.js";
 import { normalizeCommandName } from "./gesture-engine.js";
 
-/** Ocho movimientos IMU y tres comandos táctiles restantes; neutral corresponde a DETENER. */
+/** Ocho movimientos interpretados por sensores; la posición neutral corresponde a DETENER. */
 export const MOTION_KEYS = Object.freeze([
   "tilt-forward",
   "tilt-back",
@@ -11,6 +11,11 @@ export const MOTION_KEYS = Object.freeze([
   "rotate-right",
   "shake-up",
   "shake-down",
+]);
+
+/** Acciones del catálogo disponibles desde la pestaña sensorial: 8 IMU + 3 táctiles. */
+export const SENSOR_COMMAND_KEYS = Object.freeze([
+  ...MOTION_KEYS,
   "touch-sound",
   "touch-mode",
   "touch-led",

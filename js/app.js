@@ -15,11 +15,12 @@ import { PhoneSensors, checkMotionSupport } from "./phone-sensors.js?v=1";
 import {
   MotionSensorEngine,
   MOTION_KEYS,
+  SENSOR_COMMAND_KEYS,
   COMMAND_NAMES_BY_MOTION,
   suggestMotionCommandId,
   motionBindingsForCommand,
   outputStateForMotionKey,
-} from "./motion-sensor-engine.js?v=2";
+} from "./motion-sensor-engine.js?v=3";
 import { updateSensorVisualizer } from "./sensor-visualizer.js?v=1";
 import { WsClient } from "./ws-client.js?v=4";
 import { CommandController } from "./command-controller.js?v=4";
@@ -81,7 +82,7 @@ const sensorVisualElements = {
 };
 
 const getMapping = (key) => mappingSelects.get(key)?.value ?? "";
-const activeKeys = () => (activeSource === "sensors" ? MOTION_KEYS : GESTURE_KEYS);
+const activeKeys = () => (activeSource === "sensors" ? SENSOR_COMMAND_KEYS : GESTURE_KEYS);
 const activeCommandNamesMap = () => (activeSource === "sensors" ? COMMAND_NAMES_BY_MOTION : COMMAND_NAMES_BY_GESTURE);
 const activeVerifiedSet = () => (activeSource === "sensors" ? verifiedMotions : verifiedGestures);
 const activeEngine = () => (activeSource === "sensors" ? motionEngine : gestureEngine);
@@ -130,7 +131,7 @@ const activeController = () => (activeSource === "sensors" ? sensorController : 
 
 function updateVerificationDisplay() {
   if (activeSource === "sensors") {
-    $("#sensor-verification").textContent = `${verifiedMotions.size} / 11 comandos verificados · DETENER ${stopMotionVerifiedLocally ? "verificado" : "pendiente"}`;
+    $("#sensor-verification").textContent = `${verifiedMotions.size} / 11 acciones verificadas · DETENER ${stopMotionVerifiedLocally ? "verificado" : "pendiente"}`;
   } else {
     $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos API verificados · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
   }
@@ -322,7 +323,7 @@ function renderApiCommandCatalog() {
   const count = $("#api-command-count");
   count.textContent = commands.length === 12 ? "12 / 12 comandos" : `${commands.length} activos`;
   $("#api-command-title").textContent = activeSource === "sensors"
-    ? "12 comandos API ↔ sensores IMU"
+    ? "12 comandos API ↔ sensores y controles táctiles"
     : "12 comandos API ↔ gestos CV";
   if (!commands.length) {
     const empty = document.createElement("p"); empty.className = "subtle-message";
