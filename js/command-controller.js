@@ -6,14 +6,27 @@ export class TemporalGestureFilter {
     Object.assign(this, { stableMs, lossMs, clock }); this.reset();
   }
   update(frame, now = this.clock()) {
-    if (frame?.bothFists) { this.resetCandidate(); this.lastSeenAt = now; return { key: "stop", stop: true, trackingLost: false }; }
-    // La calibración requiere ambas manos, pero cada movimiento pertenece a una sola mano.
-    // No bloquear un gesto válido solo porque la otra mano esté fuera del encuadre.
-    if (!frame || frame.ambiguous || !frame.hands?.length) {
+    if (frame?.bothFists || frame?.emergencyStop) {
+      this.resetCandidate();
+      this.lastSeenAt = now;
+      return { key: "stop", stop: true, trackingLost: false, reason: frame?.reason };
+    }
+    if (frame?.conflict) {
+      this.resetCandidate();
+      if (frame.sensorHealthy || frame.hands?.length) this.lastSeenAt = now;
+      return { key: null, stop: false, conflict: true, reason: frame.reason ?? "Conflicto de señal", trackingLost: this.isTrackingLost(now) };
+    }
+    // La calibración requiere ambas manos en Visión, o sensores completos en Movimiento.
+    const hasSignal = Boolean(frame && !frame.ambiguous && (frame.sensorHealthy || frame.hands?.length));
+    if (!hasSignal) {
       this.resetCandidate(); return { key: null, stop: false, trackingLost: this.isTrackingLost(now) };
     }
     this.lastSeenAt = now;
     if (!frame.key) { this.resetCandidate(); return { key: null, stop: false, neutral: true, trackingLost: false }; }
+    if (frame.transient) {
+      this.resetCandidate();
+      return { key: frame.key, candidate: frame.key, stop: false, transient: true, trackingLost: false };
+    }
     if (frame.key !== this.candidate) { this.candidate = frame.key; this.candidateSince = now; return { key: null, candidate: frame.key, stop: false, trackingLost: false }; }
     return { key: now - this.candidateSince >= this.stableMs ? frame.key : null, candidate: frame.key, stop: false, trackingLost: false };
   }
@@ -24,16 +37,45 @@ export class TemporalGestureFilter {
 
 /** Arbitra y envía comandos a través de un adaptador inyectado; no depende del DOM. */
 export class CommandController extends EventTarget {
-  constructor({ commandAdapter, getCommandId, getCommandState, getStopCommandId, getReady, stableMs = CONFIG.stableGestureMs, lossMs = CONFIG.trackingLossMs, clock } = {}) {
-    super(); Object.assign(this, { commandAdapter, getCommandId, getCommandState, getStopCommandId, getReady });
+  constructor({
+    commandAdapter,
+    getCommandId,
+    getCommandState,
+    getStopCommandId,
+    getReady,
+    stableMs = CONFIG.stableGestureMs,
+    lossMs = CONFIG.trackingLossMs,
+    cooldownMs = 0,
+    disarmOnTrackingLoss = false,
+    stopOnConflict = false,
+    stopOnNeutral = false,
+    neutralStableMs = CONFIG.neutralStopStableMs,
+    clock = () => performance.now(),
+  } = {}) {
+    super();
+    Object.assign(this, {
+      commandAdapter,
+      getCommandId,
+      getCommandState,
+      getStopCommandId,
+      getReady,
+      cooldownMs,
+      disarmOnTrackingLoss,
+      stopOnConflict,
+      stopOnNeutral,
+      neutralStableMs,
+      clock,
+    });
     this.filter = new TemporalGestureFilter({ stableMs, lossMs, clock });
-    this.armed = false; this.lastSentKey = null; this.trackingLostStopSent = false;
+    this.armed = false; this.lastSentKey = null; this.trackingLostStopSent = false; this.lastDispatchAt = -Infinity;
+    this.hasActiveMovement = false; this.neutralSince = null;
     this.activeRequest = null; this.activePromise = null; this.generation = 0; this.watchdog = setInterval(() => this.#checkLoss(), 50);
   }
   start() {
     if (this.activeRequest) throw new Error("Espera a que termine la solicitud REST pendiente antes de rearmar.");
     if (!this.getReady()) throw new Error("Faltan condiciones de seguridad para habilitar el envío.");
     this.filter.reset(); this.armed = true; this.lastSentKey = null; this.trackingLostStopSent = false;
+    this.hasActiveMovement = false; this.neutralSince = null;
     this.#emit("armed", "Envío habilitado con condiciones seguras.");
   }
   arm() { return this.start(); }
@@ -41,6 +83,7 @@ export class CommandController extends EventTarget {
   async disarm(reason = "Control desarmado", { skipInFlight = false } = {}) {
     const wasArmed = this.armed;
     this.armed = false; this.filter.reset(); this.lastSentKey = null; this.trackingLostStopSent = false; this.generation += 1;
+    this.hasActiveMovement = false; this.neutralSince = null;
     const inFlight = this.activePromise;
     this.activeRequest?.abort();
     this.#emit("disarmed", `${reason}. Las órdenes pendientes se invalidaron localmente; abortar Fetch no confirma su cancelación en el servidor.`);
@@ -50,19 +93,56 @@ export class CommandController extends EventTarget {
       await this.#sendStop(reason);
     }
   }
-  update(frame, now) {
+  update(frame, now = this.clock()) {
     const stable = this.filter.update(frame, now);
-    if (stable.stop) { this.#emit("stop", "Ambos puños detectados: DETENER inmediato."); void this.stop("Ambos puños"); return; }
-    if (stable.trackingLost) { this.#handleTrackingLoss(); return; }
+    if (stable.stop) {
+      this.#emit("stop", stable.reason ? `${stable.reason}: DETENER inmediato.` : "DETENER inmediato.");
+      void this.stop(stable.reason ?? "DETENER prioritario");
+      return;
+    }
+    if (stable.conflict) {
+      this.neutralSince = null;
+      if (this.armed && this.stopOnConflict) {
+        this.#emit("conflict", `${stable.reason} · DETENER y desarme automático.`);
+        void this.stop(stable.reason ?? "Conflicto de sensores");
+      } else {
+        this.lastSentKey = null;
+      }
+      return;
+    }
+    if (stable.trackingLost) { this.neutralSince = null; this.#handleTrackingLoss(); return; }
     this.trackingLostStopSent = false;
-    if (stable.neutral) this.lastSentKey = null;
+    if (stable.neutral) {
+      this.lastSentKey = null;
+      if (this.armed && this.stopOnNeutral && this.hasActiveMovement) {
+        if (this.neutralSince === null) this.neutralSince = now;
+        if (
+          now - this.neutralSince >= this.neutralStableMs
+          && !this.activeRequest
+          && (this.cooldownMs <= 0 || now - this.lastDispatchAt >= this.cooldownMs)
+        ) {
+          this.hasActiveMovement = false;
+          this.neutralSince = null;
+          this.lastDispatchAt = now;
+          void this.#sendStop("Regreso a posición neutral");
+        }
+      }
+      return;
+    }
+    this.neutralSince = null;
     if (!this.armed || !stable.key || this.lastSentKey === stable.key || this.activeRequest) return;
+    if (this.cooldownMs > 0 && now - this.lastDispatchAt < this.cooldownMs) return;
     const commandId = this.getCommandId(stable.key);
-    if (!commandId) { this.#emit("unmapped", `Gesto ${stable.key} sin comando asignado.`); this.lastSentKey = stable.key; return; }
+    if (!commandId) { this.#emit("unmapped", `Entrada ${stable.key} sin comando asignado.`); this.lastSentKey = stable.key; return; }
     this.lastSentKey = stable.key;
+    this.lastDispatchAt = now;
+    this.hasActiveMovement = true;
     const pending = this.#send(commandId, stable.key, this.getCommandState?.(stable.key));
     this.activePromise = pending;
     void pending.finally(() => { if (this.activePromise === pending) this.activePromise = null; });
+  }
+  triggerTrackingLoss(reason = "Pérdida de sensores") {
+    this.#handleTrackingLoss(reason);
   }
   observe(frame, now) { return this.update(frame, now); }
   resetTracking() { this.filter.reset(); }
@@ -88,15 +168,20 @@ export class CommandController extends EventTarget {
     finally { if (this.activeRequest === controller) this.activeRequest = null; if (this.activePromise === pending) this.activePromise = null; }
   }
   #checkLoss(now) { if (this.armed && this.filter.isTrackingLost(now)) this.#handleTrackingLoss(); }
-  #handleTrackingLoss() {
+  #handleTrackingLoss(reason = "Seguimiento perdido") {
     if (!this.armed || this.trackingLostStopSent) return;
+    if (this.disarmOnTrackingLoss) {
+      this.#emit("tracking-lost", `${reason} · enviando DETENER y desarmando control.`);
+      void this.stop(reason);
+      return;
+    }
     this.trackingLostStopSent = true;
     this.lastSentKey = null;
     this.#emit("tracking-lost", "Seguimiento perdido · enviando DETENER; el control sigue armado.");
     const inFlight = this.activePromise;
     void (async () => {
       if (inFlight) await inFlight.catch(() => {});
-      if (this.armed) await this.#sendStop("Seguimiento perdido");
+      if (this.armed) await this.#sendStop(reason);
     })();
   }
   #emit(state, message, detail = null) { this.dispatchEvent(new CustomEvent("state", { detail: { state, message, extra: detail } })); }

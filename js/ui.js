@@ -19,6 +19,7 @@ export function service(name, state, text) {
 
 export function switchPanel(name, focus = false) {
   const safetyPanel = document.querySelector(".camera-local-control");
+  if (name === "sensors" && safetyPanel) document.querySelector("#panel-sensors .sensor-stage")?.after(safetyPanel);
   if (name === "control" && safetyPanel) document.querySelector("#panel-control .camera-controls")?.prepend(safetyPanel);
   if (name === "camera" && safetyPanel) document.querySelector("#panel-camera .camera-stage")?.after(safetyPanel);
   for (const button of document.querySelectorAll(".view-tab")) {
@@ -30,16 +31,20 @@ export function switchPanel(name, focus = false) {
   }
 }
 
-export function bindTabs() {
+export function bindTabs(onSwitch = null) {
   const tabs = [...document.querySelectorAll(".view-tab")];
+  const activate = (panel, focus = false) => {
+    switchPanel(panel, focus);
+    onSwitch?.(panel);
+  };
   tabs.forEach((button, index) => {
-    button.addEventListener("click", () => switchPanel(button.dataset.panel));
+    button.addEventListener("click", () => activate(button.dataset.panel));
     button.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const target = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
         : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-      switchPanel(tabs[target].dataset.panel, true);
+      activate(tabs[target].dataset.panel, true);
     });
   });
 }

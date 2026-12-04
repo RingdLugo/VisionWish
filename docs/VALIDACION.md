@@ -61,3 +61,18 @@ Mantén desconectado el ESP8266/motores durante toda la comprobación. El endpoi
 | Derecha · tres dedos |  |  |  |  |  |
 | Derecha · solo meñique |  |  |  |  |  |
 | DETENER |  |  |  |  |  |
+
+## Matriz de validación con sensores del teléfono (5.2 Electrónica sensorial)
+
+| Movimiento del teléfono | Acción de la excavadora (API) | Sensor / Variable | HTTP / resultado | Datos REST (`vehiculo`, `comando_id`, `codigo`, `origen`) | WSS en aplicación | WSS en cliente independiente | Discrepancia / hora observada |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Inclinar hacia adelante | `AVANZAR` | Beta (β) |  |  |  |  |  |
+| Inclinar hacia atrás | `RETROCEDER` | Beta (β) |  |  |  |  |  |
+| Inclinar a la izquierda | `GIRAR_IZQUIERDA` | Gamma (γ) |  |  |  |  |  |
+| Inclinar a la derecha | `GIRAR_DERECHA` | Gamma (γ) |  |  |  |  |  |
+| Rotar a la izquierda (eje horizontal) | `PALA_IZQUIERDA` (Girar cabina izquierda) | Alpha (α) |  |  |  |  |  |
+| Rotar a la derecha (eje horizontal) | `PALA_DERECHA` (Girar cabina derecha) | Alpha (α) |  |  |  |  |  |
+| Sacudir hacia arriba | `SUBIR_PALA` | Acelerómetro (↑) |  |  |  |  |  |
+| Sacudir hacia abajo | `BAJAR_PALA` | Acelerómetro (↓) |  |  |  |  |  |
+| Regresar a la posición neutral | `DETENER` | — |  |  |  |  |  |
+| Pérdida de sensores / conflicto de ejes | `DETENER` + desarme | Watchdog / conflicto |  |  |  |  |  |

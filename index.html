@@ -4,22 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#151933" />
-    <meta name="description" content="Laboratorio independiente de visión por computadora para IoT." />
-    <title>Visión IoT · Práctica 5.1</title>
+    <meta name="description" content="Laboratorio independiente de sensores de movimiento y visión por computadora para IoT." />
+    <title>Visión y Sensores IoT · Control por Teléfono y CV</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="./css/styles.css?v=15" />
-    <script type="module" src="./js/app.js?v=33"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=16" />
+    <script type="module" src="./js/app.js?v=34"></script>
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="./" aria-label="Visión IoT, inicio">
+        <a class="brand" href="./" aria-label="Visión y Sensores IoT, inicio">
           <span class="brand-mark" aria-hidden="true">V<span>·</span></span>
-          <span><strong>VISIÓN IoT</strong><small>PRÁCTICA 5.1 · LABORATORIO CV</small></span>
+          <span><strong>VISIÓN &amp; SENSORES IoT</strong><small>TELÉFONO REAL (IMU) + VISIÓN CV · SIN HARDWARE</small></span>
         </a>
         <div class="session-tools">
           <span id="account-label" class="account-label">Modo local</span>
@@ -30,21 +30,116 @@
       </header>
 
       <section class="service-bar" aria-label="Estado de servicios" aria-live="polite">
-        <div class="service-card" data-service="camera" data-state="offline"><span class="service-dot"></span><span>Cámara</span><strong data-service-value>Sin iniciar</strong></div>
+        <div class="service-card" data-service="sensors" data-state="offline"><span class="service-dot"></span><span>Sensores IMU</span><strong data-service-value>Sin iniciar</strong></div>
+        <div class="service-card" data-service="camera" data-state="offline"><span class="service-dot"></span><span>Cámara CV</span><strong data-service-value>Sin iniciar</strong></div>
         <div class="service-card" data-service="api" data-state="checking"><span class="service-dot"></span><span>API AWS</span><strong data-service-value>Comprobando</strong></div>
         <div class="service-card" data-service="wss" data-state="checking"><span class="service-dot"></span><span>WSS</span><strong data-service-value>Requiere sesión</strong></div>
         <div class="service-card" data-service="rds" data-state="unknown"><span class="service-dot"></span><span>Amazon RDS</span><strong data-service-value>Sin verificar</strong></div>
       </section>
 
       <nav class="view-tabs" role="tablist" aria-label="Secciones del laboratorio">
-        <button class="view-tab is-active" id="tab-camera" role="tab" aria-selected="true" aria-controls="panel-camera" data-panel="camera">Cámara</button>
+        <button class="view-tab is-active" id="tab-sensors" role="tab" aria-selected="true" aria-controls="panel-sensors" data-panel="sensors">Sensores</button>
+        <button class="view-tab" id="tab-camera" role="tab" aria-selected="false" aria-controls="panel-camera" data-panel="camera" tabindex="-1">Cámara</button>
         <button class="view-tab" id="tab-control" role="tab" aria-selected="false" aria-controls="panel-control" data-panel="control" tabindex="-1">Control</button>
         <button class="view-tab" id="tab-mapping" role="tab" aria-selected="false" aria-controls="panel-mapping" data-panel="mapping" tabindex="-1">Mapa</button>
         <button class="view-tab" id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-panel="events" tabindex="-1">Eventos</button>
       </nav>
 
       <main class="workspace">
-        <section class="app-panel camera-panel is-active" id="panel-camera" role="tabpanel" aria-labelledby="tab-camera">
+        <section class="app-panel sensor-panel is-active" id="panel-sensors" role="tabpanel" aria-labelledby="tab-sensors">
+          <div id="sensor-stage" class="sensor-stage" data-motion-state="offline">
+            <div class="stage-badges">
+              <span id="sensor-mode-badge">LOCAL · DESARMADO</span>
+              <span id="sensor-practice-badge">5.2 · EXCAVADORA IMU</span>
+              <span id="sensor-health-badge" aria-live="polite">Sin lecturas</span>
+            </div>
+
+            <div class="sensor-visual-body">
+              <svg class="attitude-dial" viewBox="0 0 200 200" role="img" aria-label="Indicador de inclinación y rotación del teléfono">
+                <circle cx="100" cy="100" r="88" class="dial-outer" />
+                <circle cx="100" cy="100" r="32" class="dial-thresh" />
+                <circle cx="100" cy="100" r="16" class="dial-deadzone" />
+                <line x1="100" y1="14" x2="100" y2="186" class="dial-axis" />
+                <line x1="14" y1="100" x2="186" y2="100" class="dial-axis" />
+                <text x="100" y="26" text-anchor="middle" class="dial-label">ADELANTE</text>
+                <text x="100" y="182" text-anchor="middle" class="dial-label">ATRÁS</text>
+                <text x="22" y="104" text-anchor="start" class="dial-label">IZQ</text>
+                <text x="178" y="104" text-anchor="end" class="dial-label">DER</text>
+                <g id="sensor-yaw-needle">
+                  <line x1="100" y1="22" x2="100" y2="38" class="yaw-marker" />
+                </g>
+                <circle id="sensor-tilt-dot" cx="100" cy="100" r="11" class="tilt-dot" />
+              </svg>
+
+              <div class="telemetry-stack">
+                <div class="telemetry-card">
+                  <span>ORIENTACIÓN (α · β · γ y Δ calibrado)</span>
+                  <strong id="sensor-orientation-readout">Orientación: sin lecturas</strong>
+                </div>
+                <div class="telemetry-card">
+                  <span>ACELERACIÓN (X · Y · Z · vertical ↑/↓)</span>
+                  <strong id="sensor-accel-readout">Aceleración: sin lecturas</strong>
+                  <div class="accel-meter" aria-hidden="true">
+                    <div id="sensor-accel-fill" class="accel-fill" data-level="calm"></div>
+                  </div>
+                </div>
+                <p class="sensor-hint-pill">Inclina (orugas) · Rota α (cabina) · Sacude ↑/↓ (pala) · Neutral → Detener</p>
+              </div>
+            </div>
+
+            <div class="stage-caption"><span class="live-dot"></span><span id="sensor-label" class="gesture-label">Esperando sensores del teléfono</span></div>
+          </div>
+
+          <section class="safety-panel camera-local-control" aria-labelledby="safety-title">
+            <div class="safety-heading"><div><span class="eyebrow">CONTROL LOCAL · FUENTE ÚNICA</span><h1 id="safety-title">Modo de control</h1></div><span class="state-chip" id="control-state">DESARMADO</span></div>
+            <p class="safety-copy">Calibra en postura neutra y prueba los 12 comandos en modo local antes de habilitar el envío REST.</p>
+            <p id="calibration-status" class="calibration-status" data-state="pending" role="status" aria-live="polite"><span aria-hidden="true"></span>Calibración pendiente · inicia sensores, sostén el teléfono neutro y pulsa “Calibrar postura neutra”.</p>
+            <div class="safety-checks">
+              <label class="check-row"><input id="local-mode" type="checkbox" checked /><span><strong>Modo local</strong><small>Lee sensores o gestos sin enviar órdenes REST.</small></span></label>
+              <label class="check-row"><input id="physical-disconnected" type="checkbox" /><span><strong>Confirmo hardware desconectado</strong><small>Sin ESP8266/ESP32 ni motores; la validación concluye en WSS.</small></span></label>
+            </div>
+            <div class="arm-actions">
+              <button id="arm-button" class="button button-arm" type="button" disabled>Inicia sesión para enviar</button>
+              <button id="stop-button" class="button button-stop" type="button" disabled>■ DETENER</button>
+            </div>
+            <p id="safety-status" class="status-note" role="status" aria-live="polite">Modo local activo. No se enviarán movimientos.</p>
+          </section>
+
+          <div class="sensor-actions">
+            <button id="sensors-start" class="button button-primary" type="button">Iniciar sensores</button>
+            <button id="sensors-stop" class="button button-secondary" type="button" disabled>Detener sensores</button>
+            <button id="sensors-calibrate" class="button button-secondary" type="button" disabled>Calibrar postura neutra</button>
+          </div>
+
+          <aside class="sensor-legend" aria-label="Movimientos del teléfono y acción en la excavadora">
+            <span class="eyebrow">5.2 ELECTRÓNICA SENSORIAL · EXCAVADORA IoT</span>
+            <p><strong>Inclinaciones (β, γ):</strong> avanzan, retroceden y giran orugas. <strong>Rotación horizontal (α):</strong> gira la cabina izquierda/derecha. <strong>Sacudida ↑ / ↓:</strong> sube o baja la pala. <strong>Regresar a neutral:</strong> envía <code>DETENER</code>.</p>
+            <p id="sensor-verification" class="gesture-verification" role="status" aria-live="polite">0 / 8 movimientos verificados · retorno neutral DETENER pendiente</p>
+            <p id="sensor-test-feedback" class="gesture-test-feedback" role="status" aria-live="polite">Inicia los sensores en un teléfono real (HTTPS o localhost) para calibrar y probar movimientos.</p>
+            <section class="gesture-guide" aria-labelledby="sensor-guide-title">
+              <h2 id="sensor-guide-title">Movimientos del teléfono y acción en la excavadora</h2>
+              <div class="gesture-guide-scroll">
+                <table class="gesture-guide-table">
+                  <thead><tr><th>Movimiento</th><th>Acción en excavadora (API)</th><th>Sensor / Variable</th></tr></thead>
+                  <tbody>
+                    <tr><th>Inclinar hacia adelante</th><td>Avanzar (<code>AVANZAR</code>)</td><td>Beta (β)</td></tr>
+                    <tr><th>Inclinar hacia atrás</th><td>Retroceder (<code>RETROCEDER</code>)</td><td>Beta (β)</td></tr>
+                    <tr><th>Inclinar a la izquierda</th><td>Girar orugas a la izquierda (<code>GIRAR_IZQUIERDA</code>)</td><td>Gamma (γ)</td></tr>
+                    <tr><th>Inclinar a la derecha</th><td>Girar orugas a la derecha (<code>GIRAR_DERECHA</code>)</td><td>Gamma (γ)</td></tr>
+                    <tr><th>Rotar a la izquierda</th><td>Girar cabina a la izquierda (<code>PALA_IZQUIERDA</code>)</td><td>Alpha (α)</td></tr>
+                    <tr><th>Rotar a la derecha</th><td>Girar cabina a la derecha (<code>PALA_DERECHA</code>)</td><td>Alpha (α)</td></tr>
+                    <tr><th>Sacudir hacia arriba</th><td>Subir la pala (<code>SUBIR_PALA</code>)</td><td>Acelerómetro (↑)</td></tr>
+                    <tr><th>Sacudir hacia abajo</th><td>Bajar la pala (<code>BAJAR_PALA</code>)</td><td>Acelerómetro (↓)</td></tr>
+                    <tr><th>Regresar a neutral</th><td>Detener (<code>DETENER</code>)</td><td>Posición neutral</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </aside>
+          <p id="sensor-support" class="browser-support" role="status" aria-live="polite">Comprobando sensores de movimiento del navegador…</p>
+        </section>
+
+        <section class="app-panel camera-panel" id="panel-camera" role="tabpanel" aria-labelledby="tab-camera" hidden>
           <div class="camera-stage">
             <video id="camera-video" autoplay muted playsinline aria-label="Video local de la cámara"></video>
             <canvas id="landmark-canvas" aria-hidden="true"></canvas>
@@ -56,21 +151,6 @@
             <div class="stage-badges"><span id="camera-mode-badge">LOCAL · DESARMADO</span><span id="hand-count">0 / 2 manos</span><span id="hand-sides" aria-live="polite">Sin manos</span></div>
             <div class="stage-caption"><span class="live-dot"></span><span id="gesture-label" class="gesture-label">Esperando cámara</span></div>
           </div>
-
-          <section class="safety-panel camera-local-control" aria-labelledby="safety-title">
-            <div class="safety-heading"><div><span class="eyebrow">CONTROL LOCAL</span><h1 id="safety-title">Modo de control</h1></div><span class="state-chip" id="control-state">DESARMADO</span></div>
-            <p class="safety-copy">Prueba los 12 comandos en local con las poses de dedos indicadas antes de habilitar cualquier envío.</p>
-            <p id="calibration-status" class="calibration-status" data-state="pending" role="status" aria-live="polite"><span aria-hidden="true"></span>Calibración pendiente · muestra ambas manos y pulsa “Calibrar ambas manos”.</p>
-            <div class="safety-checks">
-              <label class="check-row"><input id="local-mode" type="checkbox" checked /><span><strong>Modo local</strong><small>Reconoce gestos sin enviar comandos.</small></span></label>
-              <label class="check-row"><input id="physical-disconnected" type="checkbox" /><span><strong>Confirmo hardware desconectado</strong><small>El vehículo físico no participa en esta práctica.</small></span></label>
-            </div>
-            <div class="arm-actions">
-              <button id="arm-button" class="button button-arm" type="button" disabled>Inicia sesión para enviar</button>
-              <button id="stop-button" class="button button-stop" type="button" disabled>■ DETENER</button>
-            </div>
-            <p id="safety-status" class="status-note" role="status" aria-live="polite">Modo local activo. No se enviarán movimientos.</p>
-          </section>
 
           <div class="camera-actions">
             <button id="camera-start" class="button button-primary" type="button">Iniciar cámara</button>
@@ -97,7 +177,7 @@
         <section class="app-panel control-panel" id="panel-control" role="tabpanel" aria-labelledby="tab-control" hidden>
           <div class="camera-controls">
             <section class="api-command-panel" aria-labelledby="api-command-title">
-              <header class="api-command-heading"><div><span class="eyebrow">CATÁLOGO EN VIVO · API AWS</span><h2 id="api-command-title">12 comandos API ↔ gestos</h2></div><span id="api-command-count" class="state-chip">Esperando API</span></header>
+              <header class="api-command-heading"><div><span class="eyebrow">CATÁLOGO EN VIVO · API AWS</span><h2 id="api-command-title">12 comandos API ↔ fuente activa</h2></div><span id="api-command-count" class="state-chip">Esperando API</span></header>
               <p id="api-command-status" class="status-note">Se cargarán los comandos activos de la unidad desde la API.</p>
               <div id="api-command-grid" class="api-command-grid" aria-live="polite"><p class="subtle-message">Consultando el catálogo público…</p></div>
             </section>
@@ -111,22 +191,22 @@
         </section>
 
         <section class="app-panel mapping-panel" id="panel-mapping" role="tabpanel" aria-labelledby="tab-mapping" hidden>
-          <header class="panel-heading"><div><span class="eyebrow">CATÁLOGO REAL · MOVIMIENTOS ACTIVOS</span><h1>Gestos → comandos de CONTROL</h1><p>Las asignaciones sugeridas se calculan con los nombres reales devueltos por la API. Este mapa es de consulta y prueba local; no ejecuta órdenes.</p></div><button id="reload-catalog" class="button button-secondary" type="button">Actualizar catálogo</button></header>
+          <header class="panel-heading"><div><span class="eyebrow">CATÁLOGO REAL · MOVIMIENTOS ACTIVOS</span><h1 id="mapping-title">Movimientos → comandos del catálogo</h1><p>Las asignaciones sugeridas se calculan con los nombres reales devueltos por la API para la fuente activa. No ejecuta órdenes físicas.</p></div><button id="reload-catalog" class="button button-secondary" type="button">Actualizar catálogo</button></header>
           <div id="mapping-grid" class="mapping-grid" aria-live="polite"></div>
-          <div class="mapping-footer"><span id="catalog-status">Cargando catálogo de comandos…</span><label class="stop-map"><span><strong>DETENER prioritario</strong><small id="stop-verification">Se reconoce con ambos puños; no se envía sin sesión autorizada.</small></span><select id="stop-command" disabled><option value="">Cargando catálogo</option></select></label></div>
+          <div class="mapping-footer"><span id="catalog-status">Cargando catálogo de comandos…</span><label class="stop-map"><span><strong>DETENER prioritario</strong><small id="stop-verification">Se reconoce por sacudida fuerte o ambos puños; no se envía sin sesión autorizada.</small></span><select id="stop-command" disabled><option value="">Cargando catálogo</option></select></label></div>
         </section>
 
         <section class="app-panel events-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden>
-          <header class="panel-heading"><div><span class="eyebrow">VALIDACIÓN SEPARADA</span><h1>Solicitudes y eventos</h1><p>Una respuesta HTTP aceptada y un evento WSS no demuestran ejecución física.</p><p>El video y la detección de manos son locales. Aquí se muestran los eventos JSON que devuelve la API; cada movimiento aceptado debe generar un evento WSS.</p></div><button id="clear-log" class="button button-secondary" type="button">Limpiar registro</button></header>
-          <div class="event-summary"><article><span>REST</span><strong id="rest-summary">Sin solicitar</strong><small>Aceptación del backend</small></article><article><span>WSS</span><strong id="wss-summary">Sin recibir</strong><small>Evento observado en este cliente</small></article><article><span>FÍSICO</span><strong>No verificado</strong><small>Este alcance no integra watchdog del vehículo</small></article></div>
+          <header class="panel-heading"><div><span class="eyebrow">VALIDACIÓN SEPARADA</span><h1>Solicitudes y eventos</h1><p>Una respuesta HTTP aceptada y un evento WSS no demuestran ejecución física. La validación concluye en el evento WSS; sin motores ni CONTROL.</p></div><button id="clear-log" class="button button-secondary" type="button">Limpiar registro</button></header>
+          <div class="event-summary"><article><span>REST</span><strong id="rest-summary">Sin solicitar</strong><small>Aceptación del backend</small></article><article><span>WSS</span><strong id="wss-summary">Sin recibir</strong><small>Evento observado en este cliente</small></article><article><span>FÍSICO</span><strong>No verificado</strong><small>Sin ESP8266/ESP32 ni integración CONTROL</small></article></div>
           <details class="event-payload"><summary>Última solicitud REST enviada</summary><pre id="rest-request-detail">Sin solicitudes.</pre></details>
-          <details class="event-payload" open><summary>Último mensaje WSS recibido</summary><p id="wss-event-time">Sin mensajes.</p><pre id="wss-payload">Sin mensajes. Al enviar un movimiento, la API debe publicarlo en este canal.</pre></details>
+          <details class="event-payload" open><summary>Último mensaje WSS recibido</summary><p id="wss-event-time">Sin mensajes.</p><pre id="wss-payload">Sin mensajes. Al enviar un movimiento, la API debe publicarlo en el canal WSS de cuenta.</pre></details>
           <ol id="event-log" class="event-log" aria-live="polite" aria-relevant="additions"></ol>
-          <p class="privacy-note">Privacidad: no se graba ni se transmite video. La inferencia de MediaPipe se ejecuta en el navegador.</p>
+          <p class="privacy-note">Privacidad: las lecturas de orientación, aceleración y cámara se procesan localmente en el dispositivo y no se almacenan secretos.</p>
         </section>
       </main>
 
-      <footer class="app-footer"><span>Desarrollado por Ingrid Alison Porras Lugo</span><span>·</span><span>Práctica 5.1 · Visión por computadora para IoT</span></footer>
+      <footer class="app-footer"><span>Desarrollado por Ingrid Alison Porras Lugo</span><span>·</span><span>Visión y Sensores IoT · Validación hasta evento WSS (sin hardware físico)</span></footer>
     </div>
 
     <dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">

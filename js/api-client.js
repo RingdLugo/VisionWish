@@ -98,9 +98,9 @@ export class ApiClient {
       && (command.activo === undefined || command.activo === true || Number(command.activo) === 1));
   }
 
-  sendMovement(vehicleId, commandId, signal, outputState) {
+  sendMovement(vehicleId, commandId, signal, outputState, origen = CONFIG.movementOrigin) {
     return this.request(`/vehiculos/${encodeURIComponent(vehicleId)}/movimiento`, {
-      method: "POST", body: { comando_id: Number(commandId), origen: "WEB_CV",
+      method: "POST", body: { comando_id: Number(commandId), origen,
         ...(typeof outputState === "boolean" ? { estado_salida: outputState } : {}) }, signal, withStatus: true,
     });
   }
