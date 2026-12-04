@@ -23,7 +23,7 @@ import {
 } from "./motion-sensor-engine.js?v=6";
 import { updateSensorVisualizer } from "./sensor-visualizer.js?v=3";
 import { WsClient } from "./ws-client.js?v=4";
-import { CommandController } from "./command-controller.js?v=4";
+import { CommandController } from "./command-controller.js?v=5";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=3";
 
 const api = new ApiClient();
@@ -110,6 +110,9 @@ const cameraController = new CommandController({
   getCommandState: outputStateForGesture,
   getStopCommandId: () => $("#stop-command").value,
   getReady: readyForCamera,
+  stopOnConflict: true,
+  stopOnNeutral: true,
+  neutralStableMs: CONFIG.neutralStopStableMs,
 });
 
 const sensorController = new CommandController({
@@ -134,6 +137,31 @@ function updateVerificationDisplay() {
     $("#sensor-verification").textContent = `${verifiedMotions.size} / 11 acciones verificadas · DETENER ${stopMotionVerifiedLocally ? "verificado" : "pendiente"}`;
   } else {
     $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos API verificados · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
+  }
+
+  const verifiedNames = new Set([...activeVerifiedSet()].flatMap((key) => activeCommandNamesMap()[key]?.names ?? []));
+  if (isStopVerified()) verifiedNames.add("DETENER");
+  const expectedNames = commands.length
+    ? [...new Set(commands.map((command) => String(command.nombre ?? "").trim().toUpperCase()).filter(Boolean))]
+    : [...new Set([...Object.values(activeCommandNamesMap()).flatMap((entry) => entry.names), "DETENER"])];
+  const commandByName = new Map(commands.map((command) => [String(command.nombre ?? "").trim().toUpperCase(), command.nombre]));
+  const pending = expectedNames.filter((name) => !verifiedNames.has(name));
+  const count = $("#verification-pending-count");
+  const list = $("#verification-remaining-list");
+  count.dataset.complete = String(pending.length === 0);
+  count.textContent = pending.length ? `Faltan ${pending.length} de ${expectedNames.length}` : "Todo verificado";
+  count.setAttribute("aria-label", pending.length ? `${pending.length} acciones pendientes de verificar` : "Todas las acciones verificadas");
+  list.replaceChildren();
+  if (pending.length) {
+    for (const name of pending) {
+      const item = document.createElement("li");
+      item.textContent = commandByName.get(name) ?? name;
+      list.append(item);
+    }
+  } else {
+    const item = document.createElement("li");
+    item.textContent = "Los 12 comandos ya están verificados en modo local.";
+    list.append(item);
   }
 }
 

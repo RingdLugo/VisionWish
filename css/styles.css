@@ -111,6 +111,19 @@ select option{background:#fff;color:#34294b}
 .mapping-grid{grid-template-rows:repeat(4,minmax(0,1fr))}
 @media(max-width:640px){.mapping-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}}
 
+/* Indicador compacto de acciones pendientes en la esquina del control. */
+.safety-heading-tools{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:.4rem;flex:0 0 auto}
+.verification-corner{position:relative}
+.verification-corner>summary{max-width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;list-style:none;cursor:pointer;padding:.35rem .5rem;border:1px solid #dfc8ef;border-radius:999px;background:linear-gradient(110deg,#fff0fa,#eef5ff);color:#60427c;font-size:.61rem;font-weight:800}
+.verification-corner>summary::-webkit-details-marker{display:none}
+.verification-corner>summary::before{content:"• ";color:#d69a20}
+.verification-corner>summary[data-complete="true"]::before{content:"✓ ";color:#16866f}
+.verification-corner[open]>summary{border-color:#b987d1}
+.verification-popover{position:absolute;z-index:20;top:calc(100% + .35rem);right:0;width:min(18rem,75vw);max-height:min(16rem,45vh);overflow:auto;padding:.65rem .75rem;border:1px solid #dfc8ef;border-radius:.7rem;background:#fffdfd;box-shadow:0 .6rem 1.5rem #47345830;color:#49365f;font-size:.68rem}
+.verification-popover strong{display:block;margin-bottom:.3rem}
+.verification-popover ul{display:grid;gap:.2rem;margin:0;padding-left:1.1rem;color:#716681}
+@media(max-width:640px){.safety-heading-tools{gap:.22rem}.verification-corner>summary{max-width:7.5rem;padding:.3rem .38rem;font-size:.53rem}.safety-heading-tools .state-chip{padding:.3rem .4rem;font-size:.54rem}.verification-popover{font-size:.62rem}}
+
 /* Guía de gestos con nombres de acción visibles y tabla compacta. */
 .gesture-label{max-width:min(80%,32rem);font-size:clamp(.82rem,1.2vw,1.05rem)!important;color:#fff!important;background:#433568e8!important;border-color:#d5b5ef!important;box-shadow:0 .2rem .8rem #2e225a55}
 .gesture-guide{min-height:0;margin-top:.35rem;border:1px solid #e7d8ef;border-radius:.6rem;padding:.45rem;background:#ffffff08;overflow:hidden}

@@ -68,14 +68,14 @@ export class CommandController extends EventTarget {
     });
     this.filter = new TemporalGestureFilter({ stableMs, lossMs, clock });
     this.armed = false; this.lastSentKey = null; this.trackingLostStopSent = false; this.lastDispatchAt = -Infinity;
-    this.hasActiveMovement = false; this.neutralSince = null;
+    this.hasActiveMovement = false; this.neutralSince = null; this.safeStopLatched = false; this.stopRequestPending = false;
     this.activeRequest = null; this.activePromise = null; this.generation = 0; this.watchdog = setInterval(() => this.#checkLoss(), 50);
   }
   start() {
     if (this.activeRequest) throw new Error("Espera a que termine la solicitud REST pendiente antes de rearmar.");
     if (!this.getReady()) throw new Error("Faltan condiciones de seguridad para habilitar el envío.");
     this.filter.reset(); this.armed = true; this.lastSentKey = null; this.trackingLostStopSent = false;
-    this.hasActiveMovement = false; this.neutralSince = null;
+    this.hasActiveMovement = false; this.neutralSince = null; this.safeStopLatched = false;
     this.#emit("armed", "Envío habilitado con condiciones seguras.");
   }
   arm() { return this.start(); }
@@ -84,6 +84,7 @@ export class CommandController extends EventTarget {
     const wasArmed = this.armed;
     this.armed = false; this.filter.reset(); this.lastSentKey = null; this.trackingLostStopSent = false; this.generation += 1;
     this.hasActiveMovement = false; this.neutralSince = null;
+    this.safeStopLatched = false;
     const inFlight = this.activePromise;
     this.activeRequest?.abort();
     this.#emit("disarmed", `${reason}. Las órdenes pendientes se invalidaron localmente; abortar Fetch no confirma su cancelación en el servidor.`);
@@ -97,20 +98,21 @@ export class CommandController extends EventTarget {
     const stable = this.filter.update(frame, now);
     if (stable.stop) {
       this.#emit("stop", stable.reason ? `${stable.reason}: DETENER inmediato.` : "DETENER inmediato.");
-      void this.stop(stable.reason ?? "DETENER prioritario");
+      void this.#requestStop(stable.reason ?? "DETENER prioritario");
       return;
     }
     if (stable.conflict) {
       this.neutralSince = null;
       if (this.armed && this.stopOnConflict) {
-        this.#emit("conflict", `${stable.reason} · DETENER y desarme automático.`);
-        void this.stop(stable.reason ?? "Conflicto de sensores");
+        if (!this.safeStopLatched) this.#emit("conflict", `${stable.reason} · se envía DETENER y el control permanece armado.`);
+        void this.#requestStop(stable.reason ?? "Conflicto de sensores");
       } else {
         this.lastSentKey = null;
       }
       return;
     }
     if (stable.trackingLost) { this.neutralSince = null; this.#handleTrackingLoss(); return; }
+    this.safeStopLatched = false;
     this.trackingLostStopSent = false;
     if (stable.neutral) {
       this.lastSentKey = null;
@@ -187,11 +189,22 @@ export class CommandController extends EventTarget {
     this.trackingLostStopSent = true;
     this.lastSentKey = null;
     this.#emit("tracking-lost", "Seguimiento perdido · enviando DETENER; el control sigue armado.");
-    const inFlight = this.activePromise;
-    void (async () => {
+    void this.#requestStop(reason);
+  }
+  async #requestStop(reason) {
+    if (this.stopRequestPending || this.safeStopLatched || !this.armed) return;
+    this.stopRequestPending = true;
+    this.safeStopLatched = true;
+    this.lastSentKey = null;
+    this.hasActiveMovement = false;
+    this.neutralSince = null;
+    try {
+      const inFlight = this.activePromise;
       if (inFlight) await inFlight.catch(() => {});
       if (this.armed) await this.#sendStop(reason);
-    })();
+    } finally {
+      this.stopRequestPending = false;
+    }
   }
   #emit(state, message, detail = null) { this.dispatchEvent(new CustomEvent("state", { detail: { state, message, extra: detail } })); }
 }
