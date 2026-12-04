@@ -1,7 +1,7 @@
 import { CONFIG } from "../config.js";
 import { normalizeCommandName } from "./gesture-engine.js";
 
-/** Ocho movimientos activos del teléfono (más retorno a neutral -> DETENER), según 5.2 Electrónica sensorial. */
+/** Ocho movimientos IMU y tres comandos táctiles restantes; neutral corresponde a DETENER. */
 export const MOTION_KEYS = Object.freeze([
   "tilt-forward",
   "tilt-back",
@@ -11,6 +11,9 @@ export const MOTION_KEYS = Object.freeze([
   "rotate-right",
   "shake-up",
   "shake-down",
+  "touch-sound",
+  "touch-mode",
+  "touch-led",
 ]);
 
 /** Mapeo exacto a los comandos reales del catálogo de la excavadora IoT. */
@@ -23,6 +26,9 @@ export const COMMAND_NAMES_BY_MOTION = Object.freeze({
   "rotate-right": Object.freeze({ names: ["PALA_DERECHA"] }),
   "shake-up": Object.freeze({ names: ["SUBIR_PALA"] }),
   "shake-down": Object.freeze({ names: ["BAJAR_PALA"] }),
+  "touch-sound": Object.freeze({ names: ["ACTIVAR_SONIDO"] }),
+  "touch-mode": Object.freeze({ names: ["ACTIVAR_MODO"] }),
+  "touch-led": Object.freeze({ names: ["ENCENDER_LED"] }),
 });
 
 const MOTION_LABELS = Object.freeze({
@@ -34,6 +40,9 @@ const MOTION_LABELS = Object.freeze({
   "rotate-right": "Rotar derecha (α) → Girar cabina derecha",
   "shake-up": "Sacudir arriba (↑ accel) → Subir pala",
   "shake-down": "Sacudir abajo (↓ accel) → Bajar pala",
+  "touch-sound": "Control táctil → Activar / apagar sonido",
+  "touch-mode": "Control táctil → Activar modo",
+  "touch-led": "Control táctil → Encender / apagar LED",
   stop: "Posición neutral / DETENER",
 });
 

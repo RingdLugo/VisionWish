@@ -19,7 +19,7 @@ import {
   suggestMotionCommandId,
   motionBindingsForCommand,
   outputStateForMotionKey,
-} from "./motion-sensor-engine.js?v=1";
+} from "./motion-sensor-engine.js?v=2";
 import { updateSensorVisualizer } from "./sensor-visualizer.js?v=1";
 import { WsClient } from "./ws-client.js?v=4";
 import { CommandController } from "./command-controller.js?v=4";
@@ -130,7 +130,7 @@ const activeController = () => (activeSource === "sensors" ? sensorController : 
 
 function updateVerificationDisplay() {
   if (activeSource === "sensors") {
-    $("#sensor-verification").textContent = `${verifiedMotions.size} / 8 movimientos verificados · retorno neutral DETENER ${stopMotionVerifiedLocally ? "verificado" : "pendiente"}`;
+    $("#sensor-verification").textContent = `${verifiedMotions.size} / 11 comandos verificados · DETENER ${stopMotionVerifiedLocally ? "verificado" : "pendiente"}`;
   } else {
     $("#gesture-verification").textContent = `${verifiedCommandCount()} / 12 comandos API verificados · DETENER ${stopVerifiedLocally ? "verificado" : "pendiente"}`;
   }
@@ -171,7 +171,7 @@ function updateSensorFeedback(frame) {
   }
   feedback.textContent = verifiedMotions.size > 0 && !stopMotionVerifiedLocally
     ? "Posición neutral detectada · mantén un instante para verificar DETENER al regresar."
-    : "Posición neutral (Detener). Inclina, rota α o sacude ↑/↓ para verificar los 8 movimientos.";
+    : "Posición neutral (DETENER). Inclina, rota α, sacude ↑/↓ y prueba los tres controles táctiles.";
 }
 
 function apiErrorSummary(error) {
@@ -185,13 +185,13 @@ function apiErrorSummary(error) {
 
 const assignedCommandIds = () => [...activeKeys().map(getMapping), $("#stop-command").value];
 
-const requiredCommandTotal = () => (activeSource === "sensors" ? 9 : 12);
-const requiredVerificationTotal = () => (activeSource === "sensors" ? 8 : 12);
+const requiredCommandTotal = () => 12;
+const requiredVerificationTotal = () => (activeSource === "sensors" ? 11 : 12);
 
 const hasValidCommandAssignments = () => {
   const assigned = assignedCommandIds();
   if (activeSource === "sensors") {
-    return assigned.every(Boolean) && new Set(assigned).size === 9;
+    return assigned.every(Boolean) && new Set(assigned).size === 12;
   }
   const duplicateIds = [...new Set(assigned)].filter((id) => assigned.filter((value) => value === id).length > 1);
   const validToggleDuplicates = duplicateIds.every((id) => ["ACTIVAR_SONIDO", "ENCENDER_LED"].includes(
@@ -204,7 +204,7 @@ const armReady = () => {
   const isReady = isSensors ? readyForSensors() : readyForCamera();
   const calibrated = isSensors ? Boolean(motionEngine.calibration) : Boolean(gestureEngine.calibration);
   const localVerifiedOk = isSensors
-    ? verifiedMotions.size === 8 && stopMotionVerifiedLocally
+    ? verifiedMotions.size === 11 && stopMotionVerifiedLocally
     : verifiedCommandCount() === 12 && stopVerifiedLocally;
   return isReady && calibrated && Boolean($("#stop-command").value)
     && localVerifiedOk && activeKeys().every(getMapping)
@@ -312,7 +312,7 @@ function renderMapping() {
       ? "Regresa a posición neutral tras un movimiento en modo local para verificar DETENER"
       : "Prueba ambos puños en modo local antes de asignar DETENER";
   $("#catalog-status").textContent = activeSource === "sensors"
-    ? `Catálogo real (${sourceLabel}): ${commands.length} comandos disponibles · 9 asignados a movimientos de la excavadora.`
+    ? `Catálogo real (${sourceLabel}): ${commands.length} comandos · 11 acciones y DETENER asignados.`
     : `Catálogo real (${sourceLabel}): ${commands.length} comandos. Encender y apagar sonido o LED comparten comando API con estados true/false.`;
   updateSafety();
 }
@@ -348,15 +348,12 @@ function renderSensorExtraControls() {
   const container = $("#sensor-extra-buttons");
   if (!container) return;
   container.replaceChildren();
-  const names = ["ACTIVAR_SONIDO", "ACTIVAR_MODO", "ENCENDER_LED"];
-  const auxCommands = names.map((name) => ({ name, command: commands.find((item) => String(item.nombre).trim().toUpperCase() === name) })).filter(({ command }) => command);
-  if (!auxCommands.length) {
-    const note = document.createElement("span"); note.className = "subtle-message";
-    note.textContent = "Inicia sesión y carga el catálogo para mostrar estos comandos.";
-    container.append(note);
-    return;
-  }
-  for (const { name, command } of auxCommands) {
+  const auxCommands = [
+    { name: "ACTIVAR_SONIDO", key: "touch-sound" },
+    { name: "ACTIVAR_MODO", key: "touch-mode" },
+    { name: "ENCENDER_LED", key: "touch-led" },
+  ].map((entry) => ({ ...entry, command: commands.find((item) => String(item.nombre).trim().toUpperCase() === entry.name) }));
+  for (const { name, key, command } of auxCommands) {
     const isToggle = name !== "ACTIVAR_MODO";
     const nextState = isToggle ? !sensorAuxStates[name] : undefined;
     const action = name === "ACTIVAR_SONIDO" ? (sensorAuxStates[name] ? "Apagar sonido" : "Encender sonido")
@@ -364,23 +361,27 @@ function renderSensorExtraControls() {
     const button = document.createElement("button");
     button.className = "button button-secondary sensor-extra-button";
     button.type = "button";
+    const localMode = $("#local-mode").checked;
     button.disabled = activeSource !== "sensors" || restSending || Boolean(sensorController.activeRequest)
-      || (!$("#local-mode").checked && !sensorController.armed);
+      || (!localMode && (!sensorController.armed || !command || !getMapping(key)));
     button.textContent = action;
-    button.setAttribute("aria-label", `${action} · ${name} · código ${command.codigo}`);
+    button.setAttribute("aria-label", `${action} · ${name}${command ? ` · código ${command.codigo}` : " · catálogo pendiente"}`);
     button.addEventListener("click", async () => {
       if ($("#local-mode").checked) {
         if (isToggle) sensorAuxStates[name] = nextState;
+        verifiedMotions.add(key);
+        updateVerificationDisplay();
         $("#sensor-extra-status").textContent = `Prueba local: ${action}. No se envió REST.`;
         log(`Sensores · ${action} verificado solo en modo local.`, "sensors");
         renderSensorExtraControls();
+        updateSafety();
         return;
       }
       const sendState = isToggle ? !sensorAuxStates[name] : undefined;
       button.disabled = true;
       $("#sensor-extra-status").textContent = `Enviando ${name} por REST…`;
       try {
-        await sensorController.sendDiscrete(command.id_comando, `touch-${name.toLowerCase()}`, sendState);
+        await sensorController.sendDiscrete(getMapping(key), key, sendState);
         if (isToggle) sensorAuxStates[name] = sendState;
         $("#sensor-extra-status").textContent = `Solicitud ${name} aceptada por REST. Revisa el evento WSS; no confirma ejecución física.`;
       } catch (error) {
@@ -410,7 +411,7 @@ function refreshMappingOptions() {
   const duplicateIds = [...new Set(assigned)].filter((id) => assigned.filter((value) => value === id).length > 1);
   const invalidDuplicate = duplicateIds.some((id) => activeSource === "sensors" || !selectableForCommand(id));
   $("#catalog-status").textContent = activeSource === "sensors"
-    ? `Catálogo API: ${commands.length} comandos activos · ${distinct}/9 movimientos asignados${invalidDuplicate ? " · hay comandos duplicados que deben corregirse" : ""}.`
+    ? `Catálogo API: ${commands.length} comandos activos · ${distinct}/12 asignaciones${invalidDuplicate ? " · hay comandos duplicados que deben corregirse" : ""}.`
     : `Catálogo API: ${commands.length} comandos activos · ${distinct}/12 IDs distintos asignados${invalidDuplicate ? " · hay comandos duplicados que deben corregirse" : ""}. Encender y apagar sonido o LED comparten su comando API con estados true/false.`;
   updateVerificationDisplay();
 }
