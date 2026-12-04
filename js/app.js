@@ -121,7 +121,7 @@ const sensorController = new CommandController({
   stableMs: CONFIG.sensorStableMs,
   lossMs: CONFIG.sensorLossMs,
   cooldownMs: CONFIG.sensorCooldownMs,
-  disarmOnTrackingLoss: true,
+  disarmOnTrackingLoss: false,
   stopOnConflict: true,
   stopOnNeutral: true,
   neutralStableMs: CONFIG.neutralStopStableMs,
