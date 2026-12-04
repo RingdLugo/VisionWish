@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=5";
+import { CONFIG } from "../config.js?v=6";
 import { ApiClient } from "./api-client.js?v=3";
 import { Camera } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
@@ -20,7 +20,7 @@ import {
   suggestMotionCommandId,
   motionBindingsForCommand,
   outputStateForMotionKey,
-} from "./motion-sensor-engine.js?v=5";
+} from "./motion-sensor-engine.js?v=6";
 import { updateSensorVisualizer } from "./sensor-visualizer.js?v=3";
 import { WsClient } from "./ws-client.js?v=4";
 import { CommandController } from "./command-controller.js?v=4";
@@ -172,7 +172,7 @@ function updateSensorFeedback(frame) {
   }
   feedback.textContent = verifiedMotions.size > 0 && !stopMotionVerifiedLocally
     ? "Posición neutral detectada · mantén un instante para verificar DETENER al regresar."
-    : "Posición neutral (DETENER). Inclina poco para el carrito, más para la pala, rota α para la cabina y prueba los controles táctiles.";
+    : "Posición neutral (DETENER). Inclina poco al frente o a los lados para el carrito; inclina más para la pala o la cabina.";
 }
 
 function apiErrorSummary(error) {

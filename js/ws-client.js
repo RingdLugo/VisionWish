@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=5";
+import { CONFIG } from "../config.js?v=6";
 
 /** Canal WSS de cuenta; la API valida el token enviado como primer mensaje. */
 export class WsClient extends EventTarget {

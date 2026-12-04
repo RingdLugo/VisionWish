@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=5";
+import { CONFIG } from "../config.js?v=6";
 
 /** Detecta soporte del navegador para sensores de orientación y movimiento. */
 export function checkMotionSupport(env = globalThis) {

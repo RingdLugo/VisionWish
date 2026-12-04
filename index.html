@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="./css/styles.css?v=17" />
-    <script type="module" src="./js/app.js?v=39"></script>
+    <script type="module" src="./js/app.js?v=40"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -83,7 +83,7 @@
                     <div id="sensor-accel-fill" class="accel-fill" data-level="calm"></div>
                   </div>
                 </div>
-                <p class="sensor-hint-pill">Inclina poco (carrito) · inclina más (pala) · rota α (cabina) · Neutral → Detener</p>
+                <p class="sensor-hint-pill">Inclina poco (carrito) · más adelante (pala) · más a los lados (cabina) · Neutral → Detener</p>
               </div>
             </div>
 
@@ -122,7 +122,7 @@
 
           <aside class="sensor-legend" aria-label="Movimientos del teléfono y acción en la excavadora">
             <span class="eyebrow">5.2 ELECTRÓNICA SENSORIAL · EXCAVADORA IoT</span>
-            <p><strong>Inclinación adelante/atrás (β):</strong> poco inclinado avanza o retrocede; más inclinado sube o baja la pala. <strong>Inclinación lateral (γ):</strong> gira las orugas. <strong>Rotación (α):</strong> gira la cabina. <strong>Neutral:</strong> envía <code>DETENER</code>.</p>
+            <p><strong>Inclinación adelante/atrás (β):</strong> poco inclinado avanza o retrocede; más inclinado sube o baja la pala. <strong>Inclinación lateral (γ):</strong> poco inclinada gira las orugas; más inclinada gira la cabina. <strong>Neutral:</strong> envía <code>DETENER</code>.</p>
             <p id="sensor-verification" class="gesture-verification" role="status" aria-live="polite">0 / 11 acciones verificadas · DETENER pendiente</p>
             <p id="sensor-test-feedback" class="gesture-test-feedback" role="status" aria-live="polite">Inicia los sensores en un teléfono real (HTTPS o localhost) para calibrar y probar movimientos.</p>
             <section class="gesture-guide" aria-labelledby="sensor-guide-title">
@@ -135,8 +135,8 @@
                     <tr><th>Inclinar hacia atrás</th><td>Retroceder (<code>RETROCEDER</code>)</td><td>Beta (β)</td></tr>
                     <tr><th>Inclinar a la izquierda</th><td>Girar orugas a la izquierda (<code>GIRAR_IZQUIERDA</code>)</td><td>Gamma (γ)</td></tr>
                     <tr><th>Inclinar a la derecha</th><td>Girar orugas a la derecha (<code>GIRAR_DERECHA</code>)</td><td>Gamma (γ)</td></tr>
-                    <tr><th>Rotar a la izquierda</th><td>Girar cabina a la izquierda (<code>PALA_IZQUIERDA</code>)</td><td>Alpha (α)</td></tr>
-                    <tr><th>Rotar a la derecha</th><td>Girar cabina a la derecha (<code>PALA_DERECHA</code>)</td><td>Alpha (α)</td></tr>
+                    <tr><th>Inclinar más a la izquierda</th><td>Girar cabina a la izquierda (<code>PALA_IZQUIERDA</code>)</td><td>Gamma (γ) marcada</td></tr>
+                    <tr><th>Inclinar más a la derecha</th><td>Girar cabina a la derecha (<code>PALA_DERECHA</code>)</td><td>Gamma (γ) marcada</td></tr>
                     <tr><th>Inclinar más hacia adelante</th><td>Subir la pala (<code>SUBIR_PALA</code>)</td><td>Beta (β) marcada</td></tr>
                     <tr><th>Inclinar más hacia atrás</th><td>Bajar la pala (<code>BAJAR_PALA</code>)</td><td>Beta (β) marcada</td></tr>
                     <tr><th>Botón táctil · sonido</th><td>Activar / apagar sonido (<code>ACTIVAR_SONIDO</code>)</td><td>Control táctil</td></tr>

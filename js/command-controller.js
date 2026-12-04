@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=5";
+import { CONFIG } from "../config.js?v=6";
 
 /** Estabiliza candidatos y detecta pérdida; no conoce REST, DOM ni estado de armado. */
 export class TemporalGestureFilter {

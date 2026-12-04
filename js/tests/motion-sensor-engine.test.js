@@ -81,8 +81,8 @@ test("calibración exige lecturas válidas y reconoce inclinaciones β/γ y rota
   assert.equal(engine.detect(makeSample({ alpha: 350, beta: 60, gamma: 2 }), 200).key, "tilt-back");
   assert.equal(engine.detect(makeSample({ alpha: 350, beta: 40, gamma: -18 }), 300).key, "tilt-left");
   assert.equal(engine.detect(makeSample({ alpha: 350, beta: 40, gamma: 22 }), 400).key, "tilt-right");
-  assert.equal(engine.detect(makeSample({ alpha: 20, beta: 40, gamma: 2 }), 500).key, "rotate-left");
-  assert.equal(engine.detect(makeSample({ alpha: 320, beta: 40, gamma: 2 }), 600).key, "rotate-right");
+  assert.equal(engine.detect(makeSample({ alpha: 350, beta: 40, gamma: -27 }), 500).key, "rotate-left");
+  assert.equal(engine.detect(makeSample({ alpha: 350, beta: 40, gamma: 27 }), 600).key, "rotate-right");
   assert.equal(engine.detect(makeSample({ alpha: 350, beta: 40, gamma: 2 }), 700).key, null);
 });
 
@@ -90,7 +90,7 @@ test("detecta conflictos ante inclinación + rotación o inclinación diagonal a
   const engine = new MotionSensorEngine();
   engine.calibrate(makeSample({ alpha: 0, beta: 0, gamma: 0 }));
 
-  const tiltAndRotate = engine.detect(makeSample({ alpha: 35, beta: -22, gamma: 0 }), 100);
+  const tiltAndRotate = engine.detect(makeSample({ alpha: 0, beta: -22, gamma: -20 }), 100);
   assert.equal(tiltAndRotate.conflict, true);
   assert.equal(tiltAndRotate.key, null);
 

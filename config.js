@@ -29,6 +29,6 @@ export const CONFIG = Object.freeze({
   tiltAxisDominanceMarginDeg: 5,
   tiltPalaThresholdDeg: 24,
   tiltPalaReleaseDeg: 8,
-  yawRotateThresholdDeg: 20,
-  yawNeutralDeadzoneDeg: 8,
+  tiltCabinaThresholdDeg: 24,
+  tiltCabinaReleaseDeg: 8,
 });

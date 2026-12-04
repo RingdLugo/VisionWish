@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=5";
+import { CONFIG } from "../config.js?v=6";
 import { HAND_CONNECTIONS } from "./gesture-engine.js";
 
 export class HandTracker {

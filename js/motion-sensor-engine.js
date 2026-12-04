@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=5";
+import { CONFIG } from "../config.js?v=6";
 import { normalizeCommandName } from "./gesture-engine.js";
 
 /** Ocho movimientos interpretados por sensores; la posición neutral corresponde a DETENER. */
@@ -41,8 +41,8 @@ const MOTION_LABELS = Object.freeze({
   "tilt-back": "Inclinar atrás (β) → Retroceder",
   "tilt-left": "Inclinar izquierda (γ) → Girar orugas izquierda",
   "tilt-right": "Inclinar derecha (γ) → Girar orugas derecha",
-  "rotate-left": "Rotar izquierda (α) → Girar cabina izquierda",
-  "rotate-right": "Rotar derecha (α) → Girar cabina derecha",
+  "rotate-left": "Inclinar más a la izquierda (γ) → Girar cabina izquierda",
+  "rotate-right": "Inclinar más a la derecha (γ) → Girar cabina derecha",
   "tilt-pala-up": "Inclinar más hacia adelante (β) → Subir pala",
   "tilt-pala-down": "Inclinar más hacia atrás (β) → Bajar pala",
   "touch-sound": "Control táctil → Activar / apagar sonido",
@@ -114,28 +114,24 @@ export function computeOrientationDeltas(orientation, calibration) {
   };
 }
 
-/** Clasifica inclinación (β, γ) y rotación (α) con histéresis y detección explícita de conflictos. */
+/** Clasifica ocho movimientos con inclinaciones y zonas de liberación para evitar cambios accidentales. */
 export function interpretMotionPose({ deltas, config = CONFIG, previousMotion = null } = {}) {
   if (!deltas) return { motion: null, conflict: false, reason: "Sin deltas de orientación" };
   const pitchOn = config.tiltForwardThresholdDeg ?? CONFIG.tiltForwardThresholdDeg;
   const backOn = config.tiltBackThresholdDeg ?? CONFIG.tiltBackThresholdDeg;
   const palaOn = config.tiltPalaThresholdDeg ?? CONFIG.tiltPalaThresholdDeg;
   const palaRelease = config.tiltPalaReleaseDeg ?? CONFIG.tiltPalaReleaseDeg;
+  const cabinaOn = config.tiltCabinaThresholdDeg ?? CONFIG.tiltCabinaThresholdDeg;
+  const cabinaRelease = config.tiltCabinaReleaseDeg ?? CONFIG.tiltCabinaReleaseDeg;
   const sideOn = config.tiltSideThresholdDeg ?? CONFIG.tiltSideThresholdDeg;
   const tiltOff = config.tiltNeutralDeadzoneDeg ?? CONFIG.tiltNeutralDeadzoneDeg;
   const margin = config.tiltAxisDominanceMarginDeg ?? CONFIG.tiltAxisDominanceMarginDeg;
-  const yawOn = config.yawRotateThresholdDeg ?? CONFIG.yawRotateThresholdDeg;
-  const yawOff = config.yawNeutralDeadzoneDeg ?? CONFIG.yawNeutralDeadzoneDeg;
 
   const prevIsPitch = ["tilt-forward", "tilt-back", "tilt-pala-up", "tilt-pala-down"].includes(previousMotion);
-  const prevIsRoll = previousMotion === "tilt-left" || previousMotion === "tilt-right";
-  const prevIsYaw = previousMotion === "rotate-left" || previousMotion === "rotate-right";
+  const prevIsRoll = ["tilt-left", "tilt-right", "rotate-left", "rotate-right"].includes(previousMotion);
 
   const forwardThresh = previousMotion === "tilt-forward" ? tiltOff : pitchOn;
   const backThresh = previousMotion === "tilt-back" ? tiltOff : backOn;
-  const leftThresh = previousMotion === "tilt-left" ? tiltOff : sideOn;
-  const rightThresh = previousMotion === "tilt-right" ? tiltOff : sideOn;
-  const yawThresh = prevIsYaw ? yawOff : yawOn;
 
   const pitchCandidate = deltas.deltaBeta <= -palaOn ? "tilt-pala-up"
     : deltas.deltaBeta >= palaOn ? "tilt-pala-down"
@@ -143,16 +139,13 @@ export function interpretMotionPose({ deltas, config = CONFIG, previousMotion = 
         : previousMotion === "tilt-pala-down" && deltas.deltaBeta > palaRelease ? "tilt-pala-down"
           : deltas.deltaBeta <= -forwardThresh ? "tilt-forward"
             : deltas.deltaBeta >= backThresh ? "tilt-back" : null;
-  const rollCandidate = deltas.deltaGamma <= -leftThresh ? "tilt-left"
-    : deltas.deltaGamma >= rightThresh ? "tilt-right" : null;
-  const yawCandidate = deltas.yawAvailable
-    ? (deltas.deltaAlpha >= yawThresh ? "rotate-left"
-      : deltas.deltaAlpha <= -yawThresh ? "rotate-right" : null)
-    : null;
+  const rollCandidate = deltas.deltaGamma <= -cabinaOn ? "rotate-left"
+    : deltas.deltaGamma >= cabinaOn ? "rotate-right"
+      : previousMotion === "rotate-left" && deltas.deltaGamma < -cabinaRelease ? "rotate-left"
+        : previousMotion === "rotate-right" && deltas.deltaGamma > cabinaRelease ? "rotate-right"
+          : deltas.deltaGamma <= -(previousMotion === "tilt-left" ? tiltOff : sideOn) ? "tilt-left"
+            : deltas.deltaGamma >= (previousMotion === "tilt-right" ? tiltOff : sideOn) ? "tilt-right" : null;
 
-  if (yawCandidate && (pitchCandidate || rollCandidate)) {
-    return { motion: null, conflict: true, reason: "Conflicto: inclinación y rotación simultáneas" };
-  }
   if (pitchCandidate && rollCandidate) {
     const absPitch = Math.abs(deltas.deltaBeta);
     const absRoll = Math.abs(deltas.deltaGamma);
@@ -169,7 +162,7 @@ export function interpretMotionPose({ deltas, config = CONFIG, previousMotion = 
     };
   }
   return {
-    motion: yawCandidate ?? pitchCandidate ?? rollCandidate ?? null,
+    motion: pitchCandidate ?? rollCandidate ?? null,
     conflict: false,
     reason: null,
   };
@@ -207,7 +200,7 @@ export class MotionSensorEngine {
       ok: true,
       message: Number.isFinite(ori.alpha)
         ? "Orientación α/β/γ calibrada; aceleración es solo una lectura adicional."
-        : "Orientación β/γ calibrada. Este teléfono no entrega α para girar la cabina.",
+        : "Orientación β/γ calibrada; α no es necesaria para los movimientos.",
     };
   }
 
