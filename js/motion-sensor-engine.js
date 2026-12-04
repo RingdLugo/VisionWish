@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js";
+import { CONFIG } from "../config.js?v=5";
 import { normalizeCommandName } from "./gesture-engine.js";
 
 /** Ocho movimientos interpretados por sensores; la posición neutral corresponde a DETENER. */

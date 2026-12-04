@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js?v=4";
+import { CONFIG } from "../config.js?v=5";
 import { ApiClient } from "./api-client.js?v=3";
 import { Camera } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
@@ -20,8 +20,8 @@ import {
   suggestMotionCommandId,
   motionBindingsForCommand,
   outputStateForMotionKey,
-} from "./motion-sensor-engine.js?v=3";
-import { updateSensorVisualizer } from "./sensor-visualizer.js?v=1";
+} from "./motion-sensor-engine.js?v=4";
+import { updateSensorVisualizer } from "./sensor-visualizer.js?v=2";
 import { WsClient } from "./ws-client.js?v=4";
 import { CommandController } from "./command-controller.js?v=4";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=3";

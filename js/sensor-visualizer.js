@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js";
+import { CONFIG } from "../config.js?v=5";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const fmtDeg = (value) => (Number.isFinite(value) ? `${value >= 0 ? "+" : ""}${value.toFixed(1)}°` : "—");

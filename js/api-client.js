@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js";
+import { CONFIG } from "../config.js?v=5";
 
 export class ApiError extends Error {
   constructor(message, status = 0) { super(message); this.name = "ApiError"; this.status = status; }
