@@ -258,3 +258,66 @@ select option{background:#fff;color:#34294b}
   .sensor-visual-body{grid-template-columns:8.5rem minmax(0,1fr)}
   .attitude-dial{max-width:8rem}
 }
+
+/* En teléfonos el contenido fluye por la página y no se recorta dentro del viewport. */
+.sensor-extra-controls{min-width:0;padding:.6rem;border:1px solid var(--line);border-radius:.7rem;background:#ffffff08}
+.sensor-extra-controls header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.sensor-extra-controls h2{margin:0;font:700 .9rem 'Space Grotesk'}
+.sensor-extra-controls p{margin:.3rem 0;color:var(--muted);font-size:.68rem;line-height:1.35}
+.sensor-extra-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.sensor-extra-button{min-width:0;min-height:2.6rem;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:900px){
+  html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
+  body{min-height:100svh}
+  .app-shell{height:auto;min-height:100svh;grid-template-rows:auto auto auto minmax(55svh,auto) auto;align-content:start}
+  .workspace{min-height:55svh}
+  .app-panel{height:auto;min-height:55svh;overflow:visible}
+  .sensor-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto auto;align-content:start}
+  .sensor-stage{grid-column:1;grid-row:1;min-height:clamp(14rem,42svh,26rem)}
+  .camera-local-control{grid-column:1;grid-row:2}
+  .sensor-actions{grid-column:1;grid-row:3}
+  .sensor-extra-controls{grid-column:1;grid-row:4}
+  .sensor-legend{grid-column:1;grid-row:5;overflow:visible}
+  #sensor-support{grid-column:1;grid-row:6}
+  .sensor-legend .gesture-guide-scroll{max-height:min(45svh,22rem)}
+  .camera-panel{grid-template-rows:minmax(35svh,auto) auto auto auto auto;align-content:start}
+  .camera-stage{height:auto;width:100%;max-height:58svh;aspect-ratio:4/3}
+  .camera-local-control,.gesture-legend{overflow:visible}
+  .mapping-grid{grid-template-rows:none;grid-auto-rows:minmax(5.5rem,auto);overflow:visible}
+  .events-panel{overflow:visible}
+  .event-log{min-height:8rem;max-height:35svh}
+}
+@media(max-width:640px){
+  .app-shell{gap:.4rem;padding:max(.35rem,env(safe-area-inset-top)) max(.35rem,env(safe-area-inset-right)) .5rem max(.35rem,env(safe-area-inset-left))}
+  .topbar{align-items:flex-start;flex-wrap:wrap;gap:.35rem;padding:.1rem .2rem}
+  .session-tools{max-width:100%;flex-wrap:wrap;justify-content:flex-end;gap:.25rem}
+  .vehicle-picker input{width:3.3rem}
+  .service-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .view-tabs{position:sticky;top:0;z-index:5;background:#151a2df2;backdrop-filter:blur(8px)}
+  .sensor-stage{min-height:clamp(13rem,42svh,22rem)}
+  .sensor-visual-body{grid-template-columns:minmax(0,1fr);justify-items:center}
+  .telemetry-stack{width:100%}
+  .sensor-extra-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sensor-extra-button{font-size:.68rem;padding:.48rem .35rem}
+  .sensor-legend .gesture-guide-scroll{max-height:42svh}
+  .gesture-guide-table{min-width:34rem}
+  .gesture-guide-scroll{overflow:auto}
+  .camera-panel{grid-template-rows:minmax(30svh,auto) auto auto auto auto}
+  .camera-stage{max-height:52svh}
+  .api-command-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(4.5rem,auto)}
+  .app-footer{flex-wrap:wrap;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:900px) and (orientation:landscape){
+  .app-shell{grid-template-rows:auto auto auto minmax(60svh,auto) auto}
+  .workspace,.app-panel{min-height:60svh}
+  .sensor-stage{min-height:12rem}
+  .sensor-visual-body{grid-template-columns:minmax(8rem,12rem) minmax(0,1fr)}
+  .attitude-dial{max-width:min(30svh,11rem)}
+  .camera-panel{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);grid-template-rows:minmax(45svh,auto) auto auto}
+  .camera-stage{grid-column:1;grid-row:1;max-height:60svh}
+  .camera-local-control{grid-column:2;grid-row:1}
+  .camera-actions{grid-column:1;grid-row:2}
+  .gesture-legend{grid-column:2;grid-row:2 / span 2}
+  .browser-support{grid-column:1;grid-row:3}
+}
+@media(prefers-reduced-motion:reduce){.view-tabs{scroll-behavior:auto}}

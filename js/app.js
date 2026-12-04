@@ -58,6 +58,7 @@ let apiError = false;
 let wssError = false;
 let restSending = false;
 let healthReportsRds = false;
+const sensorAuxStates = { ACTIVAR_SONIDO: false, ENCENDER_LED: false };
 
 const verifiedGestures = new Set();
 const verifiedMotions = new Set();
@@ -241,6 +242,7 @@ function updateSafety(message = null) {
   $("#arm-button").disabled = ctrl.armed || !armReady();
   $("#arm-button").textContent = ctrl.armed ? "CONTROL ARMADO" : armBlockReason();
   $("#stop-button").disabled = !ctrl.armed;
+  renderSensorExtraControls();
   if (message) $("#safety-status").textContent = message;
 }
 
@@ -338,6 +340,54 @@ function renderApiCommandCatalog() {
     gesture.textContent = bindings.length ? bindings.map((binding) => binding.label === binding.key ? activeEngine().label(binding.key) : binding.label).join(" / ") : "Sin correspondencia configurada";
     const id = document.createElement("small"); id.className = "api-command-id"; id.textContent = `ID API ${command.id_comando}`;
     card.append(code, name, gesture, id); grid.append(card);
+  }
+  renderSensorExtraControls();
+}
+
+function renderSensorExtraControls() {
+  const container = $("#sensor-extra-buttons");
+  if (!container) return;
+  container.replaceChildren();
+  const names = ["ACTIVAR_SONIDO", "ACTIVAR_MODO", "ENCENDER_LED"];
+  const auxCommands = names.map((name) => ({ name, command: commands.find((item) => String(item.nombre).trim().toUpperCase() === name) })).filter(({ command }) => command);
+  if (!auxCommands.length) {
+    const note = document.createElement("span"); note.className = "subtle-message";
+    note.textContent = "Inicia sesión y carga el catálogo para mostrar estos comandos.";
+    container.append(note);
+    return;
+  }
+  for (const { name, command } of auxCommands) {
+    const isToggle = name !== "ACTIVAR_MODO";
+    const nextState = isToggle ? !sensorAuxStates[name] : undefined;
+    const action = name === "ACTIVAR_SONIDO" ? (sensorAuxStates[name] ? "Apagar sonido" : "Encender sonido")
+      : name === "ENCENDER_LED" ? (sensorAuxStates[name] ? "Apagar LED" : "Encender LED") : "Activar modo";
+    const button = document.createElement("button");
+    button.className = "button button-secondary sensor-extra-button";
+    button.type = "button";
+    button.disabled = activeSource !== "sensors" || restSending || Boolean(sensorController.activeRequest)
+      || (!$("#local-mode").checked && !sensorController.armed);
+    button.textContent = action;
+    button.setAttribute("aria-label", `${action} · ${name} · código ${command.codigo}`);
+    button.addEventListener("click", async () => {
+      if ($("#local-mode").checked) {
+        if (isToggle) sensorAuxStates[name] = nextState;
+        $("#sensor-extra-status").textContent = `Prueba local: ${action}. No se envió REST.`;
+        log(`Sensores · ${action} verificado solo en modo local.`, "sensors");
+        renderSensorExtraControls();
+        return;
+      }
+      const sendState = isToggle ? !sensorAuxStates[name] : undefined;
+      button.disabled = true;
+      $("#sensor-extra-status").textContent = `Enviando ${name} por REST…`;
+      try {
+        await sensorController.sendDiscrete(command.id_comando, `touch-${name.toLowerCase()}`, sendState);
+        if (isToggle) sensorAuxStates[name] = sendState;
+        $("#sensor-extra-status").textContent = `Solicitud ${name} aceptada por REST. Revisa el evento WSS; no confirma ejecución física.`;
+      } catch (error) {
+        $("#sensor-extra-status").textContent = error.message;
+      } finally { renderSensorExtraControls(); }
+    });
+    container.append(button);
   }
 }
 

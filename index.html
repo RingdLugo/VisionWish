@@ -11,8 +11,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="./css/styles.css?v=16" />
-    <script type="module" src="./js/app.js?v=34"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=17" />
+    <script type="module" src="./js/app.js?v=35"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -110,6 +110,15 @@
             <button id="sensors-stop" class="button button-secondary" type="button" disabled>Detener sensores</button>
             <button id="sensors-calibrate" class="button button-secondary" type="button" disabled>Calibrar postura neutra</button>
           </div>
+
+          <section class="sensor-extra-controls" aria-labelledby="sensor-extra-title">
+            <header><span class="eyebrow">COMANDOS TÁCTILES</span><h2 id="sensor-extra-title">Sonido, modo y LED</h2></header>
+            <p>Los ocho movimientos usan inclinación, rotación y sacudidas. Estos tres comandos completan el catálogo de 12 junto con DETENER.</p>
+            <div id="sensor-extra-buttons" class="sensor-extra-buttons" aria-live="polite">
+              <span class="subtle-message">Conecta tu cuenta para cargar los comandos disponibles.</span>
+            </div>
+            <p id="sensor-extra-status" class="status-note" role="status" aria-live="polite">Modo local: los botones solo muestran la acción; no envían solicitudes.</p>
+          </section>
 
           <aside class="sensor-legend" aria-label="Movimientos del teléfono y acción en la excavadora">
             <span class="eyebrow">5.2 ELECTRÓNICA SENSORIAL · EXCAVADORA IoT</span>

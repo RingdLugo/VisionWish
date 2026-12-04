@@ -144,6 +144,15 @@ export class CommandController extends EventTarget {
   triggerTrackingLoss(reason = "Pérdida de sensores") {
     this.#handleTrackingLoss(reason);
   }
+  async sendDiscrete(commandId, key, outputState) {
+    if (!this.armed) throw new Error("Arma el control antes de enviar un comando táctil.");
+    if (!this.getReady()) throw new Error("No se cumplen las condiciones de seguridad para enviar.");
+    if (this.activeRequest) throw new Error("Espera a que termine la solicitud actual antes de enviar otra.");
+    const pending = this.#send(commandId, key, outputState);
+    this.activePromise = pending;
+    try { await pending; }
+    finally { if (this.activePromise === pending) this.activePromise = null; }
+  }
   observe(frame, now) { return this.update(frame, now); }
   resetTracking() { this.filter.reset(); }
   destroy() { clearInterval(this.watchdog); this.activeRequest?.abort(); }
