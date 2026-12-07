@@ -1,6 +1,6 @@
-# Práctica 5.3 · Control por voz con IA
+# Práctica 5.3 · Pestaña Voz IA dentro de Visión
 
-Aplicación independiente de voz dentro del proyecto Visión. Captura audio en el navegador, pide una propuesta al servicio auxiliar y requiere confirmación antes de usar el contrato REST ya existente. La API auxiliar **no envía movimientos**. El vehículo físico debe permanecer desconectado.
+Módulo de voz mostrado dentro de la página principal de Visión, en la pestaña **Voz IA** junto a Sensores, Cámara, Control, Mapa y Eventos. La interfaz se carga integrada y comparte la sesión y unidad seleccionadas en Visión. El código del módulo conserva su carpeta para mantener separada la práctica 5.3; no necesita abrirse como otra página. Captura audio, pide una propuesta al servicio auxiliar y requiere confirmación antes de usar el contrato REST ya existente. La API auxiliar **no envía movimientos**. El vehículo físico debe permanecer desconectado.
 
 ## Flujo y contratos conocidos
 
@@ -51,9 +51,9 @@ Referencias oficiales que conviene revisar antes de elegir el modelo: [Gemini au
 
 ## Publicar
 
-- El frontend está en `frontend/` y usa rutas relativas; puede servirse desde el subdirectorio de Pages del repositorio, si GitHub Pages está habilitado para la rama. El backend requiere una URL pública HTTPS y no se publica en Pages.
-- El código queda como subproyecto `practica-5-3-ia-iot` dentro de Visión. El servicio de IA auxiliar **no queda publicado automáticamente** con GitHub Pages: debe instalarse en el servidor HTTPS permitido para la actividad antes de que la interpretación de audio pueda funcionar desde el teléfono.
-- En Vercel, la política global del repositorio bloquea el micrófono. Se agregó una excepción solo para `/practica-5-3-ia-iot/frontend/`; esa ruta necesita un nuevo deployment para que el navegador permita grabar.
+- La página principal incluye esta sección dentro de su pestaña **Voz IA**. El frontend se publica junto con el resto de Visión en Vercel.
+- El servicio de IA auxiliar **no queda publicado automáticamente** con Vercel: debe instalarse en el servidor HTTPS permitido para la actividad antes de que la interpretación de audio pueda funcionar desde el teléfono.
+- En Vercel, la política permite micrófono y carga en iframe solo dentro del mismo sitio. La pestaña integrada solicita el permiso del micrófono al iniciar la grabación.
 - Antes de publicar, cambia `voiceApiBaseUrl` en `frontend/config.js` por la URL HTTPS del proxy inverso que exponga la API auxiliar. No expongas el puerto 8001 directamente. Agrega el origen exacto de Pages a `VOICE_CORS_ORIGINS` del servicio auxiliar y al CORS de las 21 APIs existentes cuando corresponda; aquí no se altera la configuración de AWS.
 - Ejecuta FastAPI detrás del proxy HTTPS existente. No publiques `.env`, claves Gemini/Groq, contraseñas ni tokens. Configura límite de peticiones también en el proxy: el contador en memoria de este ejemplo es solo local por proceso.
 - Un sitio bajo `https://ringdlugo.github.io/VisionWish/...` comparte el origen `https://ringdlugo.github.io`; el camino de la página no forma parte del origen CORS.
@@ -68,7 +68,7 @@ Referencias oficiales que conviene revisar antes de elegir el modelo: [Gemini au
 
 ## Publicar la página dentro de Visión
 
-Esta entrega conserva 5.3 en su propia carpeta del repositorio Visión para no tocar 5.1/5.2. Si GitHub Pages se publica desde la raíz de `main`, elige esta carpeta mediante un flujo de publicación o configura una copia de publicación que contenga el directorio `frontend/`; confirma la URL HTTPS que genere Pages en **Settings → Pages**. El frontend no puede interpretar audio con IA en la URL pública hasta que el servicio auxiliar esté desplegado por HTTPS y `voiceApiBaseUrl` apunte a esa URL.
+La práctica 5.3 se abre desde la pestaña Voz IA de la página principal. El frontend no puede interpretar audio con IA en la URL pública hasta que el servicio auxiliar esté desplegado por HTTPS y `voiceApiBaseUrl` apunte a esa URL.
 
 ## Estructura
 

@@ -7,12 +7,16 @@ import { WsClient } from "./ws-client.js";
 import { $, log, service } from "./ui.js";
 
 const api = new ApiClient(); const ai = new AiClient(); const ws = new WsClient();
+const EMBEDDED_IN_VISION = new URLSearchParams(location.search).get("embed") === "1";
 let commands = []; let rdsHealthWasReported = false; let reconnectCount = 0; let reconnectTimer = 0;
 let intentionalDisconnect = false; let interpretGeneration = 0; let interpretAbort = null; let recordingClock = 0;
 let localTextProposal = null;
 let lastAcceptedCommand = null;
+let parentContextQueue = Promise.resolve();
+let parentDisarmPending = false;
+let parentVoiceReady = !EMBEDDED_IN_VISION;
 const vehicleId = () => Number($("#vehicle-id").value) || CONFIG.defaultVehicleId;
-const getReady = () => Boolean(api.token && commands.length && ws.isOpen && $("#hardware-off").checked && !$("#local-mode").checked);
+const getReady = () => Boolean(api.token && commands.length && ws.isOpen && $("#hardware-off").checked && !$("#local-mode").checked && parentVoiceReady);
 const controller = new VoiceCommandController({ api, getVehicleId: vehicleId, getCommands: () => commands, getReady });
 const audio = new AudioManager({ onLevel: drawWaveform });
 
@@ -28,6 +32,7 @@ function updateSafety(message = "") {
 }
 
 function armBlockReason() {
+  if (EMBEDDED_IN_VISION && !parentVoiceReady) return "Esperando que Visión detenga los otros controles";
   if (!api.token) return "Inicia sesión para habilitar";
   if (!commands.length) return "Carga el catálogo API";
   if (!ws.isOpen) return "Esperando conexión WSS";
@@ -145,6 +150,73 @@ function failCurrentProposal(reason) {
   controller.cancelProposal(reason); clearProposalView(reason);
 }
 
+async function disarmFromVision(reason) {
+  parentDisarmPending = true;
+  if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: "disarming", message: reason }, location.origin);
+  try { await controller.disarm(reason, { sendStop: controller.armed }); }
+  finally {
+    parentDisarmPending = false;
+    if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: "disarmed", message: reason }, location.origin);
+  }
+}
+
+async function applyVisionContext(context) {
+  parentVoiceReady = context.voiceReady === true;
+  const nextToken = typeof context.token === "string" && context.token ? context.token : null;
+  const nextVehicleId = Number(context.vehicleId) || CONFIG.defaultVehicleId;
+  const changed = nextToken !== api.token || nextVehicleId !== vehicleId();
+  $("#account-label").textContent = context.account || (nextToken ? "Cuenta Visión conectada" : "Sin sesión");
+  if (!nextToken) {
+    failCurrentProposal("La sesión principal de Visión se cerró.");
+    if (controller.armed) await disarmFromVision("Sesión principal cerrada");
+    ws.disconnect("Sesión principal cerrada"); api.logout(); commands = []; renderCommands();
+    service("wss", "offline", "Conecta tu cuenta desde la página principal"); updateSafety(); return;
+  }
+  if (!changed) return;
+  failCurrentProposal("Cambió la sesión o unidad principal; propuesta descartada.");
+  if (controller.armed) await disarmFromVision("Cambio de sesión/unidad principal");
+  ws.disconnect("Cambio de unidad principal"); api.logout(); api.token = nextToken;
+  $("#vehicle-id").value = String(nextVehicleId);
+  try {
+    const [vehicle, catalog] = await Promise.all([api.vehicle(nextVehicleId), api.commands(nextVehicleId)]);
+    if (api.token !== nextToken || vehicleId() !== nextVehicleId) return;
+    if (!Array.isArray(catalog.data)) throw new Error("El catálogo real no llegó como lista.");
+    commands = catalog.data.filter((item) => item && item.activo !== false && Number(item.activo ?? 1) === 1 && Number.isInteger(Number(item.id_comando)) && typeof item.nombre === "string");
+    renderCommands(); ws.connect(nextVehicleId, api.token);
+    service("api", "online", `Catálogo cargado · ${commands.length} comandos`);
+    log(`Voz IA comparte la sesión de Visión para la unidad ${nextVehicleId}.`, "api");
+  } catch (error) {
+    commands = []; renderCommands(); service("api", "error", error.message.slice(0, 48)); log(`Voz IA no pudo cargar la sesión de Visión: ${error.message}`, "error");
+  }
+  updateSafety();
+}
+
+if (EMBEDDED_IN_VISION) {
+  $("#login-button").hidden = true; $("#vehicle-id").disabled = true;
+  window.addEventListener("message", (event) => {
+    if (event.origin !== location.origin || event.source !== window.parent) return;
+    parentContextQueue = parentContextQueue.then(async () => {
+      if (event.data?.type === "vision-context") await applyVisionContext(event.data);
+      if (event.data?.type === "vision-voice-ready") { parentVoiceReady = event.data.ready === true; updateSafety(); }
+      if (event.data?.type === "vision-disarm-voice") {
+        parentVoiceReady = false;
+        failCurrentProposal(event.data.reason || "Cambiaste de sección; propuesta cancelada.");
+        if (audio.recording) audio.cancel();
+        if (controller.armed) await disarmFromVision(event.data.reason || "Cambiaste de sección");
+        updateSafety();
+      }
+    }).catch((error) => { log(`No se pudo sincronizar Voz IA con Visión: ${error.message}`, "error"); });
+  });
+  let previousHeight = 0;
+  const publishFrameHeight = () => requestAnimationFrame(() => {
+    const height = Math.ceil(document.documentElement.scrollHeight);
+    if (Math.abs(height - previousHeight) < 2) return;
+    previousHeight = height; window.parent.postMessage({ type: "voice-height", height }, location.origin);
+  });
+  new ResizeObserver(publishFrameHeight).observe(document.documentElement);
+  window.addEventListener("load", publishFrameHeight); window.addEventListener("resize", publishFrameHeight);
+}
+
 audio.addEventListener("state", (event) => {
   const { state, blob, durationMs } = event.detail;
   if (state === "recording") {
@@ -164,6 +236,7 @@ audio.addEventListener("state", (event) => {
 
 controller.addEventListener("state", (event) => {
   const { state, message, extra } = event.detail;
+  if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: controller.armed ? "armed" : parentDisarmPending ? "disarming" : "disarmed", message }, location.origin);
   if (state === "proposal") { $("#proposal-badge").textContent = "Pendiente de confirmar"; }
   if (state === "proposal-cancelled") {
     localTextProposal = null; $("#proposal-badge").textContent = "Sin propuesta";

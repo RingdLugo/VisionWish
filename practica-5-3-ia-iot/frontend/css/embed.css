@@ -1,0 +1,10 @@
+html.embed-mode,html.embed-mode body{height:auto;min-height:0;overflow:visible;margin:0}
+html.embed-mode body{background:transparent}
+html.embed-mode .app-shell{height:auto;min-height:0;grid-template-rows:none;gap:.7rem;padding:.7rem}
+html.embed-mode .topbar,html.embed-mode .app-footer{display:none}
+html.embed-mode .service-bar{grid-template-columns:minmax(0,1fr);padding:.35rem}
+html.embed-mode .service-card:not([data-service="ai"]){display:none}
+html.embed-mode .service-card[data-service="ai"]{min-height:3.2rem}
+html.embed-mode .app-panel{height:auto;min-height:0;overflow:visible}
+html.embed-mode .intro{padding:.15rem .1rem}
+html.embed-mode .intro p{max-width:48rem}

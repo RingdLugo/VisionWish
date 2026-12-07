@@ -334,3 +334,9 @@ select option{background:#fff;color:#34294b}
   .browser-support{grid-column:1;grid-row:3}
 }
 @media(prefers-reduced-motion:reduce){.view-tabs{scroll-behavior:auto}}
+
+/* La práctica de voz se muestra integrada como otra pestaña de Visión. */
+.view-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.voice-panel{height:100%;min-height:0;overflow:auto;padding:0;-webkit-overflow-scrolling:touch}
+#voice-frame{display:block;width:100%;height:900px;min-height:70vh;border:0;background:transparent}
+@media(max-width:640px){.view-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}.view-tab{font-size:.58rem;padding:.5rem .12rem}.voice-panel{height:auto;min-height:65svh;overflow:visible}#voice-frame{min-height:75svh}}

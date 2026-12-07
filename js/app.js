@@ -43,6 +43,9 @@ const motionEngine = new MotionSensorEngine();
 let activeSource = "sensors";
 let vehicle = null;
 let commands = [];
+let voiceArmed = false;
+let voiceDisarming = false;
+let voiceSourceReady = false;
 let tracker = null;
 let cameraStarting = false;
 let sensorsStarting = false;
@@ -60,6 +63,37 @@ let wssError = false;
 let restSending = false;
 let healthReportsRds = false;
 const sensorAuxStates = { ACTIVAR_SONIDO: false, ENCENDER_LED: false };
+
+function sendVoiceMessage(message) {
+  const frame = $("#voice-frame");
+  if (frame?.contentWindow) frame.contentWindow.postMessage(message, location.origin);
+}
+
+function syncVoiceContext() {
+  sendVoiceMessage({
+    type: "vision-context",
+    token: api.token,
+    account: $("#account-label").textContent,
+    vehicleId: Number($("#vehicle-id").value) || CONFIG.defaultVehicleId,
+    voiceReady: voiceSourceReady,
+  });
+}
+
+$("#voice-frame").addEventListener("load", () => {
+  syncVoiceContext(); sendVoiceMessage({ type: "vision-voice-ready", ready: voiceSourceReady });
+});
+window.addEventListener("message", (event) => {
+  if (event.origin !== location.origin || event.source !== $("#voice-frame").contentWindow) return;
+  if (event.data?.type === "voice-height" && Number.isFinite(event.data.height)) {
+    $("#voice-frame").style.height = `${Math.min(5000, Math.max(620, Math.ceil(event.data.height)))}px`;
+  }
+  if (event.data?.type === "voice-state") {
+    voiceArmed = event.data.state !== "disarmed";
+    voiceDisarming = event.data.state === "disarming";
+    if (voiceArmed && activeController().armed) void activeController().stop("Cambio a control por voz");
+    updateSafety(event.data.message ?? "");
+  }
+});
 
 const verifiedGestures = new Set();
 const verifiedMotions = new Set();
@@ -241,6 +275,8 @@ const armReady = () => {
 };
 
 function armBlockReason() {
+  if (voiceDisarming) return "Esperando DETENER de Voz IA";
+  if (voiceArmed) return "Desarma Voz IA antes de activar esta fuente";
   if (!api.token) return "Inicia sesión para enviar";
   if (!vehicle || !commands.length) return "Carga el catálogo API";
   if (!ws.isOpen) return "Esperando conexión WSS";
@@ -263,12 +299,12 @@ function armBlockReason() {
 
 function updateSafety(message = null) {
   const ctrl = activeController();
-  const state = restSending ? "ENVIANDO" : apiError || wssError ? "ERROR" : ctrl.armed ? "ARMADO" : $("#local-mode").checked ? "LOCAL" : "DESARMADO";
+  const state = restSending ? "ENVIANDO" : apiError || wssError ? "ERROR" : voiceDisarming ? "VOZ IA · DETENIENDO" : voiceArmed ? "VOZ IA ARMADA" : ctrl.armed ? "ARMADO" : $("#local-mode").checked ? "LOCAL" : "DESARMADO";
   $("#control-state").textContent = state;
   $("#control-state").dataset.state = state.toLowerCase();
   $("#camera-mode-badge").textContent = activeSource === "camera" ? state : "INACTIVA · SOLO UNA FUENTE";
   $("#sensor-mode-badge").textContent = activeSource === "sensors" ? state : "INACTIVOS · SOLO UNA FUENTE";
-  $("#arm-button").disabled = ctrl.armed || !armReady();
+  $("#arm-button").disabled = voiceArmed || ctrl.armed || !armReady();
   $("#arm-button").textContent = ctrl.armed ? "CONTROL ARMADO" : armBlockReason();
   $("#stop-button").disabled = !ctrl.armed;
   renderSensorExtraControls();
@@ -555,6 +591,7 @@ async function loadVehicleAndCommands() {
   $("#wss-summary").textContent = "Sin recibir"; $("#event-status").textContent = "Sin eventos";
   $("#wss-event-time").textContent = "Sin mensajes en esta conexión."; $("#wss-payload").textContent = "Sin mensajes.";
   log(`Vehículo ${id} validado; catálogo con ${commands.length} comandos.`, "api");
+  syncVoiceContext();
 }
 
 async function switchActiveSource(nextSource) {
@@ -695,6 +732,30 @@ sensors.addEventListener("loss", (event) => {
 });
 
 bindTabs((panel) => {
+  if (panel !== "voice") {
+    voiceSourceReady = false;
+    sendVoiceMessage({ type: "vision-voice-ready", ready: false });
+    sendVoiceMessage({ type: "vision-disarm-voice", reason: "Cambiaste a otra sección de Visión." });
+  }
+  if (panel === "voice") {
+    voiceSourceReady = false;
+    sendVoiceMessage({ type: "vision-voice-ready", ready: false });
+    syncVoiceContext();
+    void (async () => {
+      try {
+        await cameraController.stop("Cambio a control por voz");
+        await sensorController.stop("Cambio a control por voz");
+        if (camera.active || tracker) await stopCamera();
+        if (sensors.active) await stopSensors("Cambio a control por voz");
+      } catch (error) {
+        log(`No se pudo detener por completo la otra fuente antes de usar Voz IA: ${error.message}`, "error");
+      } finally {
+        const safeForVoice = !cameraController.armed && !sensorController.armed && !camera.active && !sensors.active && !tracker;
+        voiceSourceReady = safeForVoice;
+        if (!$("#panel-voice").hidden) sendVoiceMessage({ type: "vision-voice-ready", ready: safeForVoice });
+      }
+    })();
+  }
   if (panel === "sensors" && activeSource !== "sensors") void switchActiveSource("sensors");
   if (panel === "camera" && activeSource !== "camera") void switchActiveSource("camera");
 });
@@ -797,6 +858,9 @@ $("#reload-catalog").addEventListener("click", async () => {
 });
 
 $("#vehicle-id").addEventListener("change", async () => {
+  voiceSourceReady = false;
+  sendVoiceMessage({ type: "vision-voice-ready", ready: false });
+  sendVoiceMessage({ type: "vision-disarm-voice", reason: "Cambiaste la unidad de Visión." });
   await cameraController.stop("Cambio de unidad");
   await sensorController.stop("Cambio de unidad");
   vehicle = null; commands = []; renderMapping(); $("#reload-catalog").disabled = false;
@@ -806,6 +870,10 @@ $("#vehicle-id").addEventListener("change", async () => {
     try { await loadVehicleAndCommands(); } catch (error) { $("#catalog-status").textContent = error.message; log(error.message, "error"); updateSafety(); }
   } else {
     try { await loadCommandCatalog(); } catch (error) { $("#api-command-status").textContent = error.message; $("#catalog-status").textContent = error.message; log(error.message, "error"); }
+  }
+  syncVoiceContext();
+  if (!$("#panel-voice").hidden && !cameraController.armed && !sensorController.armed && !camera.active && !sensors.active && !tracker) {
+    voiceSourceReady = true; sendVoiceMessage({ type: "vision-voice-ready", ready: true });
   }
 });
 
@@ -961,10 +1029,12 @@ async function init() {
 }
 
 function logoutAccount() {
+  sendVoiceMessage({ type: "vision-disarm-voice", reason: "Sesión de Visión cerrada." });
   void cameraController.stop("Sesión cerrada");
   void sensorController.stop("Sesión cerrada");
   ws.disconnect("Sesión cerrada");
   api.logout(); vehicle = null;
+  syncVoiceContext();
   $("#account-label").textContent = "Modo local";
   $("#account-open").textContent = "Conectar cuenta";
   service("wss", "offline", "Inicia sesión para conectar WSS");
@@ -987,6 +1057,7 @@ $("#login-form").addEventListener("submit", async (event) => {
     $("#account-open").textContent = "Cerrar sesión";
     await loadVehicleAndCommands();
     ws.connect(vehicle?.id_vehiculo ?? Number($("#vehicle-id").value) ?? CONFIG.defaultVehicleId, api.token);
+    syncVoiceContext();
     $("#login-dialog").close();
     log("Sesión autorizada; REST disponible y WSS conectando con la cuenta.", "safety");
   } catch (error) {
