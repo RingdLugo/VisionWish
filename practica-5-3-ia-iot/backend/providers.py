@@ -34,6 +34,22 @@ async def interpret_audio(provider: str, audio: bytes, mime_type: str, filename:
     raise ValueError("Elige Gemini o Groq.")
 
 
+async def interpret_text(provider: str, transcript: str, catalog: list[str]) -> VoiceProposal:
+    if provider == "gemini":
+        key = os.getenv("GEMINI_API_KEY")
+        model = os.getenv("GEMINI_MODEL")
+        if not key or not model:
+            raise RuntimeError("Configura GEMINI_API_KEY y GEMINI_MODEL en el .env del servicio.")
+        return await asyncio.to_thread(_gemini_text, key, model, transcript, catalog)
+    if provider == "groq":
+        key = os.getenv("GROQ_API_KEY")
+        model = os.getenv("GROQ_CHAT_MODEL")
+        if not key or not model:
+            raise RuntimeError("Configura GROQ_API_KEY y GROQ_CHAT_MODEL en el .env del servicio.")
+        return await asyncio.to_thread(_groq_text, key, model, transcript, catalog)
+    raise ValueError("Elige Gemini o Groq.")
+
+
 def _parse_json(text: str) -> VoiceProposal:
     try:
         return VoiceProposal.model_validate_json(text)
@@ -57,6 +73,21 @@ def _gemini(key: str, model: str, audio: bytes, mime_type: str, catalog: list[st
     return _parse_json(response.text)
 
 
+def _gemini_text(key: str, model: str, transcript: str, catalog: list[str]) -> VoiceProposal:
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=key)
+    response = client.models.generate_content(
+        model=model,
+        contents=[_instruction(catalog), f"Transcripción reconocida por el navegador: {transcript}"],
+        config=types.GenerateContentConfig(response_mime_type="application/json"),
+    )
+    if not response.text:
+        raise ValueError("Gemini no generó una propuesta.")
+    return _parse_json(response.text)
+
+
 def _groq(key: str, stt_model: str, chat_model: str, audio: bytes, mime_type: str, filename: str, catalog: list[str]) -> VoiceProposal:
     from groq import Groq
 
@@ -72,6 +103,26 @@ def _groq(key: str, stt_model: str, chat_model: str, audio: bytes, mime_type: st
         messages=[
             {"role": "system", "content": _instruction(catalog)},
             {"role": "user", "content": f"Interpreta esta transcripción reconocida: {transcript}"},
+        ],
+        response_format={"type": "json_object"},
+        temperature=0,
+    )
+    content = completion.choices[0].message.content
+    if not content:
+        raise ValueError("Groq no devolvió una propuesta.")
+    proposal = _parse_json(content)
+    return VoiceProposal.model_validate({**proposal.model_dump(), "transcripcion": transcript})
+
+
+def _groq_text(key: str, model: str, transcript: str, catalog: list[str]) -> VoiceProposal:
+    from groq import Groq
+
+    client = Groq(api_key=key, timeout=12.0, max_retries=0)
+    completion = client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": _instruction(catalog)},
+            {"role": "user", "content": f"Interpreta esta transcripción reconocida por el navegador: {transcript}"},
         ],
         response_format={"type": "json_object"},
         temperature=0,

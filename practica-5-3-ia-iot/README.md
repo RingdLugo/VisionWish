@@ -1,6 +1,6 @@
 # Práctica 5.3 · Pestaña Voz IA dentro de Visión
 
-Módulo de voz mostrado dentro de la página principal de Visión, en la pestaña **Voz IA** junto a Sensores, Cámara, Control, Mapa y Eventos. La interfaz se carga integrada y comparte la sesión y unidad seleccionadas en Visión. El código del módulo conserva su carpeta para mantener separada la práctica 5.3; no necesita abrirse como otra página. Captura audio, pide una propuesta al servicio auxiliar y requiere confirmación antes de usar el contrato REST ya existente. La API auxiliar **no envía movimientos**. El vehículo físico debe permanecer desconectado.
+Módulo de voz dentro de la pestaña **Voz IA** de Visión. Comparte la sesión, unidad, catálogo REST y WSS de la página principal. Tiene dos opciones: grabar una frase y revisar la propuesta, o iniciar escucha continua. En escucha continua se dice “OT” antes de cada instrucción; después de armar el envío, una orden válida se envía automáticamente y el control sigue escuchando. El botón **Finalizar escucha y DETENER** y la frase “OT, apágate” paran la escucha y solicitan DETENER. El hardware físico debe permanecer desconectado.
 
 ## Flujo y contratos conocidos
 
@@ -10,10 +10,20 @@ Módulo de voz mostrado dentro de la página principal de Visión, en la pestañ
 - Envío de un movimiento confirmado: `POST /vehiculos/{id}/movimiento` con `{ "comando_id": número, "origen": "WEB_CV" }`, el valor de origen confirmado por la aplicación Visión existente. La IA auxiliar nunca llama esta ruta.
 - WSS: `wss://iotalis.duckdns.org/ws/cuenta/vehiculo/{id}`. El navegador manda `{ "access_token": "…" }` como primer mensaje después de abrir la conexión.
 - Nueva ruta auxiliar (solo interpreta): `POST /voice/interpret`, audio multipart, proveedor y vehículo. Devuelve `valido`, `transcripcion`, `codigo` y `duracion_ms`; no invoca las APIs de movimientos.
+- Escucha continua: el reconocimiento de voz del navegador transcribe cada frase y `POST /voice/interpret-text` la interpreta con Gemini o Groq. El servidor exige la palabra de activación OT y valida la intención frente al catálogo real activo de esa unidad. La clave del proveedor permanece en el servidor.
 
-La API del navegador valida el nombre propuesto contra el catálogo real antes de mostrar Confirmar. La persona debe confirmar cada propuesta vigente. El botón **DETENER** va directo a REST y no consulta IA. Una orden confirmada produce un pulso simulado de 500–1000 ms y después manda DETENER; REST/WSS no comprueban ejecución física. Los fallos, la pérdida WSS y los errores de proveedor invalidan la propuesta y desarman.
+En grabación normal la persona revisa y confirma cada propuesta. En escucha continua, **Habilitar envío** es una autorización explícita: cada frase se valida contra los comandos activos devueltos por `GET /comandos/vehiculo/{id}` y se envía usando el ID real por `POST /vehiculos/{id}/movimiento`; no se inventan rutas ni IDs por cada API. Tras cada pulso de 500–1000 ms se solicita DETENER y el envío queda armado para la siguiente frase. Si el comando no existe, no se interpreta, falla REST/WSS, se pierde la conexión o se oculta la página, la escucha se detiene y requiere rearme. DETENER tiene prioridad y no pasa por IA. REST/WSS no comprueban ejecución física.
 
 Los comandos que comparten código para encender/apagar (sonido y LED) solo se aceptan si la transcripción contiene claramente «enciende/activa» o «apaga/desactiva». El estado se envía en `estado_salida`; las frases ambiguas se rechazan.
+
+## Usar escucha continua
+
+1. Abre la pestaña **Voz IA** dentro de Visión y permite el reconocimiento del micrófono.
+2. Con **Modo local** activado, pulsa **Iniciar escucha continua** y prueba: «OT, avanza», «OT, ve hacia atrás», «OT, gira a la izquierda», «OT, gira la cabina a la derecha», «OT, sube la pala», «OT, apaga el sonido» o «OT, apaga el LED». En local solo se simula; no llama IA, REST ni WSS.
+3. Para enviar comandos reales, inicia sesión en Visión, deja el hardware físicamente desconectado, confirma esa condición, desactiva modo local, conecta WSS y pulsa **Habilitar envío**. Luego inicia escucha. Cada frase debe empezar con «OT» y contener una sola orden. El código consulta el catálogo activo y envía el ID correspondiente por el contrato REST de movimiento; no crea ni adivina rutas para cada API.
+4. Di «OT, apágate» o pulsa **Finalizar escucha** para terminar y solicitar DETENER. Al perder WSS, cambiar de unidad o cambiar de pestaña, la escucha se detiene y hace falta habilitarla de nuevo.
+
+La escucha continua requiere que el navegador implemente Web Speech `SpeechRecognition`. La compatibilidad es limitada y algunos navegadores procesan el audio mediante un servicio remoto; el botón **Grabar** permanece disponible como alternativa. La documentación de [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) explica esa disponibilidad y el tratamiento de audio según el navegador.
 
 ## Ejecutar en local
 
@@ -46,15 +56,17 @@ Si no tienes micrófono disponible, abre **Sin micrófono** y usa la frase de te
 - **Groq** usa Whisper para transcribir en español y un modelo de chat compatible con JSON. Configura `GROQ_API_KEY`, `GROQ_STT_MODEL` y `GROQ_CHAT_MODEL`.
 - Usa una cuenta/plan que muestre cuota gratuita disponible y no habilites facturación para esta práctica. Las cuotas, modelos y disponibilidad cambian; un HTTP 429 se muestra como cuota agotada y la app no cambia a un plan de pago. La llamada a AWS/EC2 puede tener costos independientes.
 - El usuario recibe aviso de que su audio se envía al proveedor seleccionado. No se guarda audio como archivo permanente; el temporal de `ffprobe` se elimina al terminar.
+- La escucha continua usa el reconocedor del navegador y envía la transcripción al servicio auxiliar. Algunos navegadores procesan el audio en su propio servicio remoto; revisa su privacidad y disponibilidad antes de usarla. El límite inicial es 20 interpretaciones por minuto por sesión.
 
 Referencias oficiales que conviene revisar antes de elegir el modelo: [Gemini audio](https://ai.google.dev/gemini-api/docs/audio), [precios y nivel gratuito de Gemini](https://ai.google.dev/gemini-api/docs/pricing), [Groq Speech to Text](https://console.groq.com/docs/speech-to-text), [límites de Groq](https://console.groq.com/docs/rate-limits), [modelos de Groq](https://console.groq.com/docs/models).
 
 ## Publicar
 
 - La página principal incluye esta sección dentro de su pestaña **Voz IA**. El frontend se publica junto con el resto de Visión en Vercel.
-- El servicio de IA auxiliar **no queda publicado automáticamente** con Vercel: debe instalarse en el servidor HTTPS permitido para la actividad antes de que la interpretación de audio pueda funcionar desde el teléfono.
+- El servicio de IA auxiliar **no queda publicado automáticamente** con Vercel: debe instalarse y exponerse por HTTPS antes de habilitar escucha continua con comandos reales.
+- La URL `voiceApiBaseUrl` de producción permanece vacía hasta conocer dónde se desplegó el servicio auxiliar. Por eso el sitio actual todavía no puede llamar a Gemini/Groq para órdenes reales; modo local solo comprueba reconocimiento y frases.
 - En Vercel, la política permite micrófono y carga en iframe solo dentro del mismo sitio. La pestaña integrada solicita el permiso del micrófono al iniciar la grabación.
-- Antes de publicar, cambia `voiceApiBaseUrl` en `frontend/config.js` por la URL HTTPS del proxy inverso que exponga la API auxiliar. No expongas el puerto 8001 directamente. Agrega el origen exacto de Pages a `VOICE_CORS_ORIGINS` del servicio auxiliar y al CORS de las 21 APIs existentes cuando corresponda; aquí no se altera la configuración de AWS.
+- Antes de habilitar escucha real, cambia `voiceApiBaseUrl` en `frontend/config.js` por la URL HTTPS del servicio auxiliar. No expongas el puerto 8001 directamente. Agrega `https://vision-self-eight.vercel.app` a `VOICE_CORS_ORIGINS` del servicio auxiliar. La API AWS valida el token y entrega el catálogo; no se modifica su configuración ni se llama a MySQL desde el navegador.
 - Ejecuta FastAPI detrás del proxy HTTPS existente. No publiques `.env`, claves Gemini/Groq, contraseñas ni tokens. Configura límite de peticiones también en el proxy: el contador en memoria de este ejemplo es solo local por proceso.
 - Un sitio bajo `https://ringdlugo.github.io/VisionWish/...` comparte el origen `https://ringdlugo.github.io`; el camino de la página no forma parte del origen CORS.
 
@@ -63,7 +75,7 @@ Referencias oficiales que conviene revisar antes de elegir el modelo: [Gemini au
 1. Abre una solicitud **WebSocket** a `wss://iotalis.duckdns.org/ws/vehiculo/1` (o la ruta WSS de cuenta documentada arriba, según el tipo de sesión que quieras validar).
 2. Si usas la ruta de cuenta, envía el JSON de autenticación como primer mensaje: `{"access_token":"TOKEN_DE_LA_SESION"}`. No pegues ni guardes el token en el repositorio.
 3. Mantén Postman conectado, inicia sesión en esta práctica, consulta el catálogo y arma el envío con hardware desconectado.
-4. Graba una orden, revisa la propuesta y confirma. Postman debe recibir el evento que emita el backend; «conectado» por sí solo solo valida la sesión.
+4. Desactiva modo local, confirma que el hardware está desconectado, habilita el envío e inicia escucha continua. Di “OT, avanza” y después “OT, ve hacia atrás”. Cada orden debe aparecer en REST y como evento en Postman.
 5. Compara `vehiculo_id`, `comando_id`/`codigo` y hora cuando esos campos vengan en el evento. El evento WSS no prueba ejecución física.
 
 ## Publicar la página dentro de Visión

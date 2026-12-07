@@ -3,13 +3,14 @@ import { CONFIG } from "../config.js";
 export class VoiceCommandController extends EventTarget {
   constructor({ api, getVehicleId, getCommands, getReady }) {
     super(); Object.assign(this, { api, getVehicleId, getCommands, getReady });
-    this.armed = false; this.proposal = null; this.motionTimer = 0; this.generation = 0; this.motionActive = false; this.pendingRequest = null;
+    this.armed = false; this.disarming = false; this.proposal = null; this.motionTimer = 0; this.generation = 0; this.motionActive = false; this.pendingRequest = null;
   }
-  arm() { if (!this.getReady()) throw new Error("Faltan sesión WSS, catálogo o confirmación de hardware desconectado."); this.armed = true; this.#emit("armed", "Control de voz habilitado. Confirma cada propuesta."); }
+  arm() { if (!this.getReady()) throw new Error("Faltan sesión WSS, catálogo o confirmación de hardware desconectado."); this.armed = true; this.#emit("armed", "Envío de voz habilitado; inicia escucha continua para aceptar órdenes seguidas."); }
   async disarm(reason = "Control desarmado", { sendStop = false } = {}) {
     this.armed = false; this.generation++; this.motionActive = false; clearTimeout(this.motionTimer); this.motionTimer = 0; this.cancelProposal(reason);
-    this.#emit("disarmed", reason);
-    if (sendStop) await this.stopDirect(reason);
+    if (!sendStop) { this.#emit("disarmed", reason); return; }
+    this.disarming = true; this.#emit("disarming", reason);
+    await this.stopDirect(reason);
   }
   setProposal(proposal, source = "voice") {
     this.cancelProposal("Se reemplazó una propuesta anterior.");
@@ -42,21 +43,23 @@ export class VoiceCommandController extends EventTarget {
   async stopDirect(reason = "DETENER solicitado") {
     clearTimeout(this.motionTimer); this.motionTimer = 0; this.motionActive = false; this.cancelProposal(reason);
     const stop = this.#findCommand("DETENER");
-    if (!stop || !this.api.token) { this.armed = false; this.#emit("stop-unavailable", "DETENER local; inicia sesión y carga el catálogo para enviar REST."); return null; }
-    this.armed = false; this.generation++;
+    if (!stop || !this.api.token) { this.armed = false; this.disarming = false; this.#emit("stop-unavailable", "DETENER local; inicia sesión y carga el catálogo para enviar REST."); this.#emit("disarmed", reason); return null; }
+    this.armed = false; this.disarming = true; this.generation++;
     this.#emit("stopping", `DETENER directo · ${reason}.`);
     await this.pendingRequest?.catch(() => {});
-    return this.#sendStop(stop);
+    try { return await this.#sendStop(stop); }
+    finally { this.disarming = false; this.#emit("disarmed", reason); }
   }
   async #finishPulse(generation) {
-    clearTimeout(this.motionTimer); this.motionTimer = 0; this.motionActive = false;
+    clearTimeout(this.motionTimer); this.motionTimer = 0;
     const stop = this.#findCommand("DETENER");
-    if (!stop || !this.api.token || !this.armed || generation !== this.generation) return;
+    if (!stop || !this.api.token || !this.armed || generation !== this.generation) { this.motionActive = false; return; }
     this.#emit("stopping", "Fin del pulso simulado · enviando DETENER; el control permanece armado.");
     await this.pendingRequest?.catch(() => {});
-    if (!this.armed || generation !== this.generation) return;
+    if (!this.armed || generation !== this.generation) { this.motionActive = false; return; }
     try { await this.#sendStop(stop); }
     catch (error) { this.armed = false; this.generation++; this.#emit("error", `No se confirmó DETENER: ${error.message}. El control quedó desarmado.`); }
+    finally { this.motionActive = false; }
   }
   async #sendStop(stop) {
     try {

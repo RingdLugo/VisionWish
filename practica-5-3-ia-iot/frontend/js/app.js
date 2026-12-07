@@ -1,12 +1,14 @@
 import { CONFIG } from "../config.js";
 import { AudioManager } from "./audio-manager.js";
-import { AiClient } from "./ai-client.js";
+import { AiClient } from "./ai-client.js?v=2";
 import { ApiClient } from "./api-client.js";
-import { VoiceCommandController } from "./command-controller.js";
+import { VoiceCommandController } from "./command-controller.js?v=2";
+import { ContinuousSpeechListener } from "./continuous-listener.js";
 import { WsClient } from "./ws-client.js";
 import { $, log, service } from "./ui.js";
 
 const api = new ApiClient(); const ai = new AiClient(); const ws = new WsClient();
+const continuousListener = new ContinuousSpeechListener({ language: "es-MX" });
 const EMBEDDED_IN_VISION = new URLSearchParams(location.search).get("embed") === "1";
 let commands = []; let rdsHealthWasReported = false; let reconnectCount = 0; let reconnectTimer = 0;
 let intentionalDisconnect = false; let interpretGeneration = 0; let interpretAbort = null; let recordingClock = 0;
@@ -15,13 +17,15 @@ let lastAcceptedCommand = null;
 let parentContextQueue = Promise.resolve();
 let parentDisarmPending = false;
 let parentVoiceReady = !EMBEDDED_IN_VISION;
+let continuousActive = false; let continuousEpoch = 0; let continuousQueue = Promise.resolve();
+let continuousAbort = null; let lastContinuousTranscript = ""; let lastContinuousAt = 0;
 const vehicleId = () => Number($("#vehicle-id").value) || CONFIG.defaultVehicleId;
 const getReady = () => Boolean(api.token && commands.length && ws.isOpen && $("#hardware-off").checked && !$("#local-mode").checked && parentVoiceReady);
 const controller = new VoiceCommandController({ api, getVehicleId: vehicleId, getCommands: () => commands, getReady });
 const audio = new AudioManager({ onLevel: drawWaveform });
 
 function updateSafety(message = "") {
-  const badge = $("#control-state"); const state = controller.armed ? "ARMADO" : $("#local-mode").checked ? "LOCAL" : "DESARMADO";
+  const badge = $("#control-state"); const state = controller.disarming ? "DETENIENDO" : continuousActive ? "ESCUCHANDO" : controller.armed ? "ARMADO" : $("#local-mode").checked ? "LOCAL" : "DESARMADO";
   badge.textContent = state; badge.dataset.state = state.toLowerCase();
   const arm = $("#arm-button"); arm.disabled = controller.armed ? false : !getReady();
   arm.textContent = controller.armed ? "Desarmar envío" : getReady() ? "Habilitar envío" : armBlockReason();
@@ -151,6 +155,7 @@ function failCurrentProposal(reason) {
 }
 
 async function disarmFromVision(reason) {
+  stopContinuousUi(reason);
   parentDisarmPending = true;
   if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: "disarming", message: reason }, location.origin);
   try { await controller.disarm(reason, { sendStop: controller.armed }); }
@@ -166,6 +171,7 @@ async function applyVisionContext(context) {
   const nextVehicleId = Number(context.vehicleId) || CONFIG.defaultVehicleId;
   const changed = nextToken !== api.token || nextVehicleId !== vehicleId();
   $("#account-label").textContent = context.account || (nextToken ? "Cuenta Visión conectada" : "Sin sesión");
+  if (changed && continuousActive) stopContinuousUi("Cambió la sesión o unidad principal; escucha finalizada.");
   if (!nextToken) {
     failCurrentProposal("La sesión principal de Visión se cerró.");
     if (controller.armed) await disarmFromVision("Sesión principal cerrada");
@@ -200,6 +206,7 @@ if (EMBEDDED_IN_VISION) {
       if (event.data?.type === "vision-voice-ready") { parentVoiceReady = event.data.ready === true; updateSafety(); }
       if (event.data?.type === "vision-disarm-voice") {
         parentVoiceReady = false;
+        stopContinuousUi(event.data.reason || "Cambiaste de sección; escucha finalizada.");
         failCurrentProposal(event.data.reason || "Cambiaste de sección; propuesta cancelada.");
         if (audio.recording) audio.cancel();
         if (controller.armed) await disarmFromVision(event.data.reason || "Cambiaste de sección");
@@ -236,7 +243,7 @@ audio.addEventListener("state", (event) => {
 
 controller.addEventListener("state", (event) => {
   const { state, message, extra } = event.detail;
-  if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: controller.armed ? "armed" : parentDisarmPending ? "disarming" : "disarmed", message }, location.origin);
+  if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: controller.disarming || parentDisarmPending ? "disarming" : continuousActive ? "listening" : controller.armed ? "armed" : "disarmed", message }, location.origin);
   if (state === "proposal") { $("#proposal-badge").textContent = "Pendiente de confirmar"; }
   if (state === "proposal-cancelled") {
     localTextProposal = null; $("#proposal-badge").textContent = "Sin propuesta";
@@ -252,6 +259,9 @@ controller.addEventListener("state", (event) => {
   if (state === "stop-accepted") { $("#rest-status").textContent = `HTTP ${extra.status} · DETENER`; log(message, "stop"); }
   if (state === "local") { $("#rest-status").textContent = "Sin solicitud · prueba local"; log(message, "local"); }
   if (["error", "stop-unavailable"].includes(state)) { $("#rest-status").textContent = message; log(message, "error"); }
+  if (["error", "stop-unavailable", "disarmed"].includes(state) && continuousActive && !$("#local-mode").checked) {
+    stopContinuousUi("El control se desarmó; inicia sesión y habilítalo de nuevo para seguir.");
+  }
   $("#proposal-status").textContent = message;
   updateSafety();
 });
@@ -260,6 +270,7 @@ ws.addEventListener("state", (event) => {
   const { state, message } = event.detail; service("wss", state, message);
   if (state === "online") { reconnectCount = 0; clearTimeout(reconnectTimer); log("Sesión WSS autorizada.", "wss"); }
   if (["offline", "error"].includes(state) && api.token && !intentionalDisconnect) {
+    if (continuousActive) stopContinuousUi("WSS desconectado; escucha pausada por seguridad.");
     if (controller.armed) void controller.disarm("WSS desconectado · rearme manual requerido", { sendStop: true });
     if (!reconnectTimer && reconnectCount < 4) {
       const delay = Math.min(1000 * (2 ** reconnectCount), 8000); reconnectCount++;
@@ -305,6 +316,7 @@ async function checkServices() {
 
 $("#login-button").addEventListener("click", () => {
   if (api.token) {
+    if (continuousActive) stopContinuousUi("Sesión cerrada; escucha finalizada.");
     intentionalDisconnect = true; void controller.disarm("Sesión cerrada", { sendStop: controller.armed });
     ws.disconnect("Sesión cerrada"); api.logout(); commands = []; renderCommands();
     $("#account-label").textContent = "Sin sesión"; $("#login-button").textContent = "Conectar cuenta";
@@ -338,11 +350,156 @@ $("#finish-button").addEventListener("click", () => audio.finish());
 $("#cancel-button").addEventListener("click", () => audio.cancel());
 
 const LOCAL_PHRASES = [
-  [/\b(avanza|avanzar|adelante)\b/i, "AVANZAR"], [/\b(retrocede|retroceder|atr[aá]s)\b/i, "RETROCEDER"],
+  [/\b(avanza|avanzar|adelante|mu[eé]vete hacia delante|mu[eé]vete hacia adelante|ve hacia delante|ve hacia adelante)\b/i, "AVANZAR"], [/\b(retrocede|retroceder|atr[aá]s|ve hacia atr[aá]s|mu[eé]vete hacia atr[aá]s)\b/i, "RETROCEDER"],
   [/\b(gira|girar)\s+(a\s+la\s+)?izquierda\b/i, "GIRAR_IZQUIERDA"], [/\b(gira|girar)\s+(a\s+la\s+)?derecha\b/i, "GIRAR_DERECHA"],
   [/\b(subir|sube|levanta)\s+(la\s+)?pala\b/i, "SUBIR_PALA"], [/\b(bajar|baja|desciende)\s+(la\s+)?pala\b/i, "BAJAR_PALA"],
   [/\b(gira|girar)\s+(la\s+)?(pala|cabina)\s+(a\s+la\s+)?izquierda\b/i, "PALA_IZQUIERDA"], [/\b(gira|girar)\s+(la\s+)?(pala|cabina)\s+(a\s+la\s+)?derecha\b/i, "PALA_DERECHA"],
+  [/\b(enciende|encender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(el\s+)?sonido\b/i, "ACTIVAR_SONIDO"],
+  [/\b(enciende|encender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(el\s+)?led\b/i, "ENCENDER_LED"],
+  [/\b(activa|activar|desactiva|desactivar)\s+(el\s+)?modo\b/i, "ACTIVAR_MODO"],
 ];
+
+function normalizeSpeech(value) {
+  return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[.,;:!?¿¡]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function removeWakeWord(value) {
+  return normalizeSpeech(value).replace(/^(?:(?:oye|hey)\s+)?(?:o\s*t|ot|ote)\b\s*/, "").trim();
+}
+
+function isStopPhrase(value) {
+  const phrase = removeWakeWord(value);
+  return /\b(apagate|detente|deten|para todo|deten todo|apaga todo|cancela movimiento|parada general)\b/.test(phrase);
+}
+
+function stopContinuousUi(reason) {
+  continuousActive = false; continuousEpoch += 1;
+  continuousAbort?.abort(); continuousAbort = null;
+  continuousListener.stop();
+  $("#listen-start").disabled = false; $("#listen-finish").disabled = true;
+  $("#continuous-transcript").textContent = reason;
+  if (EMBEDDED_IN_VISION && !controller.armed) window.parent.postMessage({ type: "voice-state", state: controller.disarming ? "disarming" : "disarmed", message: reason }, location.origin);
+  updateSafety(reason);
+}
+
+function simulateContinuousPhrase(transcript, action) {
+  const matches = LOCAL_PHRASES.filter(([pattern]) => pattern.test(action));
+  if (matches.length !== 1) {
+    const message = matches.length ? "Escuché más de una acción; di una orden a la vez." : "No reconocí una acción. Intenta otra frase con OT.";
+    $("#continuous-transcript").textContent = message; log(`${message} Texto: ${transcript}`, "local"); return;
+  }
+  const code = matches[0][1];
+  localTextProposal = { codigo: code, commandName: code, transcripcion: transcript, duracion_ms: 500, local: true };
+  showProposal(localTextProposal, null, true);
+  $("#continuous-transcript").textContent = `Escuché: “${transcript}” · ${code} simulado en local.`;
+  log(`Escucha continua local: ${code}; no se llamó a IA, REST ni WSS.`, "local");
+}
+
+async function processContinuousPhrase(transcript, epoch) {
+  if (!continuousActive || epoch !== continuousEpoch) return;
+  const normalized = normalizeSpeech(transcript);
+  if (!/^(?:(?:oye|hey)\s+)?(?:o\s*t|ot|ote)\b/.test(normalized)) {
+    $("#continuous-transcript").textContent = `Esperando “OT”. Se oyó: “${transcript}”.`;
+    return;
+  }
+  if (isStopPhrase(transcript)) {
+    const armed = controller.armed;
+    stopContinuousUi("OT solicitó detener. Escucha finalizada.");
+    failCurrentProposal("DETENER por voz: propuesta cancelada.");
+    if (armed) await controller.disarm("OT apágate · DETENER prioritario", { sendStop: true });
+    else if (!$("#local-mode").checked && api.token) await controller.stopDirect("OT apágate");
+    else log("OT apágate reconocido en modo local; no se envió REST.", "local");
+    return;
+  }
+  const action = removeWakeWord(transcript);
+  if (!action) { $("#continuous-transcript").textContent = "Te escucho. Di una acción después de OT."; return; }
+  if ($("#local-mode").checked) { simulateContinuousPhrase(transcript, action); return; }
+  if (!controller.armed) {
+    $("#continuous-transcript").textContent = "Para enviar movimientos, inicia sesión, conecta WSS y habilita el envío antes de escuchar.";
+    return;
+  }
+  const request = new AbortController(); continuousAbort = request;
+  $("#continuous-transcript").textContent = `Interpretando: “${transcript}”…`;
+  service("ai", "checking", "Interpretando instrucción…");
+  try {
+    const proposal = await ai.interpretText(transcript, $("#provider").value, api.token, vehicleId(), request.signal);
+    if (!continuousActive || epoch !== continuousEpoch) return;
+    if (!proposal.valido) {
+      $("#continuous-transcript").textContent = `No se envió: ${proposal.transcripcion}`;
+      log(`La IA no encontró una orden válida: ${proposal.transcripcion}`, "ia"); return;
+    }
+    const current = controller.setProposal(proposal, "continuous-voice");
+    const command = commands.find((item) => Number(item.id_comando) === current.commandId);
+    if (!command) throw new Error("El comando ya no aparece en el catálogo activo.");
+    showProposal({ ...current, commandName: `${command.nombre} · código ${command.codigo}` }, proposal.latencyMs);
+    $("#continuous-transcript").textContent = `Orden reconocida: ${command.nombre}. Enviando por REST…`;
+    await controller.confirm({ localMode: false, outputState: outputStateFor(current) });
+    while (continuousActive && epoch === continuousEpoch && controller.armed && controller.motionActive) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `Listo para otra orden. Última: ${command.nombre}. Di “OT, apágate” para detener.`;
+  } catch (error) {
+    if (epoch !== continuousEpoch || error.name === "AbortError") return;
+    $("#continuous-transcript").textContent = `No se envió: ${error.message}`;
+    service("ai", "error", error.message.slice(0, 45)); log(`Falló la orden de voz: ${error.message}`, "error");
+    if (controller.armed) {
+      stopContinuousUi("Falló la orden; escucha y envío detenidos por seguridad.");
+      await controller.disarm("Falló la orden de voz · DETENER prioritario", { sendStop: true });
+    }
+  } finally { if (continuousAbort === request) continuousAbort = null; }
+}
+
+function queueContinuousPhrase(transcript) {
+  const now = Date.now();
+  if (transcript === lastContinuousTranscript && now - lastContinuousAt < 1600) return;
+  lastContinuousTranscript = transcript; lastContinuousAt = now;
+  if (isStopPhrase(transcript) && /^(?:(?:oye|hey)\s+)?(?:o\s*t|ot|ote)\b/.test(normalizeSpeech(transcript))) {
+    void processContinuousPhrase(transcript, continuousEpoch); return;
+  }
+  const epoch = continuousEpoch;
+  continuousQueue = continuousQueue.catch(() => {}).then(() => processContinuousPhrase(transcript, epoch));
+}
+
+function startContinuousListening() {
+  if (continuousActive) return;
+  if (!$("#local-mode").checked && !controller.armed) {
+    $("#continuous-transcript").textContent = "Primero inicia sesión, verifica WSS y pulsa Habilitar envío. El hardware debe estar desconectado."; return;
+  }
+  if (!$("#local-mode").checked && !ai.baseUrl) {
+    $("#continuous-transcript").textContent = "Falta publicar y configurar la URL HTTPS del servicio de IA. En modo local puedes probar el reconocimiento."; return;
+  }
+  try {
+    continuousListener.start(); continuousActive = true; continuousEpoch += 1;
+    $("#listen-start").disabled = true; $("#listen-finish").disabled = false;
+    $("#continuous-transcript").textContent = "Escucha activa. Di “OT” y una instrucción; cada orden se procesa por separado.";
+    if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: "listening", message: "Escucha de voz activa" }, location.origin);
+    updateSafety();
+  } catch (error) { $("#continuous-transcript").textContent = error.message; log(error.message, "error"); }
+}
+
+function finishContinuousListening() {
+  if (!continuousActive) return;
+  const armed = controller.armed;
+  stopContinuousUi("Escucha finalizada.");
+  failCurrentProposal("Escucha finalizada; propuesta cancelada.");
+  if (armed) void controller.disarm("Finalizar escucha · DETENER prioritario", { sendStop: true });
+}
+
+continuousListener.addEventListener("transcript", (event) => queueContinuousPhrase(event.detail.transcript));
+continuousListener.addEventListener("interim", (event) => {
+  if (continuousActive) $("#continuous-transcript").textContent = `Escuchando: “${event.detail.transcript}”`;
+});
+continuousListener.addEventListener("error", (event) => {
+  if (event.detail.recoverable) return;
+  const reason = event.detail.code === "not-allowed" ? "El navegador bloqueó el micrófono. Autoriza el permiso y vuelve a iniciar." : `La escucha terminó: ${event.detail.code}.`;
+  stopContinuousUi(reason);
+  if (controller.armed) void controller.disarm(reason, { sendStop: true });
+});
+continuousListener.addEventListener("start", () => { if (continuousActive) $("#recording-state").textContent = "Escucha continua activa"; });
+continuousListener.addEventListener("stop", () => { $("#recording-state").textContent = audio.recording ? "Grabando…" : "Micrófono apagado"; });
+
+$("#listen-start").addEventListener("click", startContinuousListening);
+$("#listen-finish").addEventListener("click", finishContinuousListening);
 
 $("#text-test-button").addEventListener("click", () => {
   if (!$("#local-mode").checked) { $("#voice-status").textContent = "La prueba de texto solo funciona en modo local."; return; }
@@ -357,7 +514,7 @@ $("#text-test-button").addEventListener("click", () => {
 
 $("#arm-button").addEventListener("click", () => {
   if (controller.armed) { void controller.disarm("Deshabilitado desde el botón", { sendStop: true }); $("#voice-status").textContent = "Envío deshabilitado."; return; }
-  try { controller.arm(); $("#voice-status").textContent = "Envío habilitado. Aún debes confirmar cada propuesta."; log("Control por voz armado.", "safety"); }
+  try { controller.arm(); $("#voice-status").textContent = "Envío habilitado. En grabación normal confirma cada propuesta; en escucha continua se envían las órdenes reconocidas."; log("Control por voz armado.", "safety"); }
   catch (error) { $("#proposal-status").textContent = error.message; }
   updateSafety();
 });
@@ -399,6 +556,7 @@ $("#stop-button").addEventListener("click", async () => {
 });
 
 $("#local-mode").addEventListener("change", () => {
+  if (continuousActive) stopContinuousUi("Cambió el modo de control; escucha finalizada.");
   if ($("#local-mode").checked) {
     failCurrentProposal("Cambiaste a modo local; la propuesta anterior se descartó.");
     if (controller.armed) void controller.disarm("Modo local activado", { sendStop: true });
@@ -418,12 +576,14 @@ $("#vehicle-id").addEventListener("change", () => {
 $("#clear-log").addEventListener("click", () => $("#event-log").replaceChildren());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    if (continuousActive) stopContinuousUi("La pestaña quedó oculta; escucha finalizada.");
     failCurrentProposal("Pestaña oculta; propuesta cancelada.");
     if (audio.recording) audio.cancel();
     if (controller.armed) void controller.disarm("Pestaña oculta · desarme por seguridad", { sendStop: true });
   }
 });
 window.addEventListener("pagehide", () => {
+  if (continuousActive) stopContinuousUi("Página cerrada; escucha finalizada.");
   failCurrentProposal("Página cerrada."); if (audio.recording) audio.cancel();
   if (controller.armed) void controller.disarm("Página cerrada", { sendStop: true });
   ws.disconnect("Página cerrada");

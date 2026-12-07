@@ -45,6 +45,7 @@ let vehicle = null;
 let commands = [];
 let voiceArmed = false;
 let voiceDisarming = false;
+let voiceListening = false;
 let voiceSourceReady = false;
 let tracker = null;
 let cameraStarting = false;
@@ -90,6 +91,7 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "voice-state") {
     voiceArmed = event.data.state !== "disarmed";
     voiceDisarming = event.data.state === "disarming";
+    voiceListening = event.data.state === "listening";
     if (voiceArmed && activeController().armed) void activeController().stop("Cambio a control por voz");
     updateSafety(event.data.message ?? "");
   }
@@ -299,7 +301,7 @@ function armBlockReason() {
 
 function updateSafety(message = null) {
   const ctrl = activeController();
-  const state = restSending ? "ENVIANDO" : apiError || wssError ? "ERROR" : voiceDisarming ? "VOZ IA · DETENIENDO" : voiceArmed ? "VOZ IA ARMADA" : ctrl.armed ? "ARMADO" : $("#local-mode").checked ? "LOCAL" : "DESARMADO";
+  const state = restSending ? "ENVIANDO" : apiError || wssError ? "ERROR" : voiceDisarming ? "VOZ IA · DETENIENDO" : voiceListening ? "VOZ IA · ESCUCHANDO" : voiceArmed ? "VOZ IA ARMADA" : ctrl.armed ? "ARMADO" : $("#local-mode").checked ? "LOCAL" : "DESARMADO";
   $("#control-state").textContent = state;
   $("#control-state").dataset.state = state.toLowerCase();
   $("#camera-mode-badge").textContent = activeSource === "camera" ? state : "INACTIVA · SOLO UNA FUENTE";

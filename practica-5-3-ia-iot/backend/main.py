@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from providers import interpret_audio, response_error_status
+from providers import interpret_audio, interpret_text, response_error_status
 from schemas import VoiceProposal
 
 load_dotenv()
@@ -25,20 +25,21 @@ load_dotenv()
 API_BASE_URL = os.getenv("API_BASE_URL", "https://iotalis.duckdns.org").rstrip("/")
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
 MAX_DURATION_MS = 8000
+REQUESTS_PER_MINUTE = max(1, int(os.getenv("VOICE_REQUESTS_PER_MINUTE", "20")))
 ALLOWED_MIME = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg"}
 STOP_NAMES = {"DETENER", "PARADA_GENERAL"}
 NEGATION = re.compile(r"\b(no|nunca|jam[aá]s|det[eé]n(te|ga)?\s+de)\b", re.I)
 ALIASES = {
-    "AVANZAR": ("avanza", "avanzar", "adelante"),
-    "RETROCEDER": ("retrocede", "retroceder", "hacia atrás", "hacia atras"),
-    "GIRAR_IZQUIERDA": ("gira a la izquierda", "girar a la izquierda", "giro a la izquierda", "gira las orugas a la izquierda", "gira la excavadora hacia la izquierda"),
-    "GIRAR_DERECHA": ("gira a la derecha", "girar a la derecha", "giro a la derecha", "gira las orugas a la derecha", "gira la excavadora hacia la derecha"),
+    "AVANZAR": ("avanza", "avanzar", "adelante", "muévete hacia delante", "muévete hacia adelante", "ve hacia delante", "ve hacia adelante"),
+    "RETROCEDER": ("retrocede", "retroceder", "hacia atrás", "hacia atras", "ve hacia atrás", "ve hacia atras", "muévete hacia atrás", "muévete hacia atras"),
+    "GIRAR_IZQUIERDA": ("gira a la izquierda", "girar a la izquierda", "giro a la izquierda", "gira las orugas a la izquierda", "gira la excavadora hacia la izquierda", "gira hacia la izquierda"),
+    "GIRAR_DERECHA": ("gira a la derecha", "girar a la derecha", "giro a la derecha", "gira las orugas a la derecha", "gira la excavadora hacia la derecha", "gira hacia la derecha"),
     "SUBIR_PALA": ("sube la pala", "subir la pala", "levanta la pala", "eleva la pala"),
     "BAJAR_PALA": ("baja la pala", "bajar la pala", "desciende la pala", "baja la cuchara"),
-    "PALA_IZQUIERDA": ("gira la pala a la izquierda", "gira la cabina a la izquierda"),
-    "PALA_DERECHA": ("gira la pala a la derecha", "gira la cabina a la derecha"),
+    "PALA_IZQUIERDA": ("gira la pala a la izquierda", "gira la cabina a la izquierda", "mueve la pala a la izquierda", "mover la pala a la izquierda"),
+    "PALA_DERECHA": ("gira la pala a la derecha", "gira la cabina a la derecha", "mueve la pala a la derecha", "mover la pala a la derecha"),
     "ACTIVAR_SONIDO": ("activa el sonido", "activa sonido", "enciende el sonido", "enciende sonido", "apaga el sonido", "apaga sonido", "desactiva el sonido"),
-    "ENCENDER_LED": ("enciende el led", "enciende led", "apaga el led", "apaga led", "activa el led", "activa led", "desactiva el led"),
+    "ENCENDER_LED": ("enciende el led", "enciende led", "enciende la luz led", "apaga el led", "apaga led", "apaga la luz led", "activa el led", "activa led", "desactiva el led"),
     "ACTIVAR_MODO": ("activa el modo", "activa modo", "desactiva el modo", "desactiva modo"),
 }
 requests_by_client: dict[str, deque[float]] = defaultdict(deque)
@@ -89,8 +90,8 @@ def _check_rate_limit(request: Request, token: str) -> None:
     now = time.monotonic(); events = requests_by_client[identity]
     while events and now - events[0] > 60:
         events.popleft()
-    if len(events) >= 6:
-        raise HTTPException(status_code=429, detail="Límite local de seis interpretaciones por minuto. Espera y vuelve a intentar.")
+    if len(events) >= REQUESTS_PER_MINUTE:
+        raise HTTPException(status_code=429, detail=f"Límite de {REQUESTS_PER_MINUTE} interpretaciones por minuto. Espera y vuelve a intentar.")
     events.append(now)
 
 
@@ -133,8 +134,10 @@ async def _measured_duration_ms(data: bytes, mime: str) -> int:
             Path(path).unlink(missing_ok=True)
 
 
-def _validate_proposal(proposal: VoiceProposal, catalog: list[str]) -> VoiceProposal:
+def _validate_proposal(proposal: VoiceProposal, catalog: list[str], *, require_wake_word: bool = False) -> VoiceProposal:
     transcript = _normalize_phrase(proposal.transcripcion)
+    if require_wake_word and not re.match(r"^(?:(?:oye|hey)\s+)?(?:o\s*t|ot)\b", transcript):
+        raise HTTPException(status_code=422, detail="Inicia la instrucción diciendo OT.")
     if not proposal.valido:
         return VoiceProposal(valido=False, transcripcion=proposal.transcripcion, codigo=None, duracion_ms=0)
     if not proposal.codigo or proposal.codigo not in catalog:
@@ -203,3 +206,38 @@ async def voice_interpret(
         detail = "La cuota de IA se agotó; no se cambió al plan de pago." if status == 429 else "El proveedor de IA no pudo interpretar el audio. Revisa su disponibilidad y configuración."
         raise HTTPException(status_code=status, detail=detail) from exc
     return _validate_proposal(proposal, catalog)
+
+
+@app.post("/voice/interpret-text", response_model=VoiceProposal)
+async def voice_interpret_text(
+    request: Request,
+    transcript: str = Form(..., min_length=2, max_length=300),
+    provider: str = Form(...),
+    vehicle_id: int = Form(..., ge=1),
+    authorization: str | None = Header(default=None),
+):
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Envía la sesión de Visión mediante Authorization Bearer.")
+    token = authorization.split(" ", 1)[1].strip()
+    _check_rate_limit(request, token)
+    normalized = _normalize_phrase(transcript)
+    if not re.match(r"^(?:(?:oye|hey)\s+)?(?:o\s*t|ot)\b", normalized):
+        raise HTTPException(status_code=422, detail="Inicia la instrucción diciendo OT.")
+    if re.search(r"\b(apagate|detente|deten|detener todo|parar todo|para todo|apaga todo|finaliza escucha|parada general)\b", normalized):
+        raise HTTPException(status_code=422, detail="La orden de detener se procesa directamente; no requiere IA.")
+    catalog = await _authorized_catalog(token, vehicle_id)
+    if not catalog:
+        raise HTTPException(status_code=422, detail="El catálogo no tiene comandos activos para interpretar.")
+    try:
+        proposal = await asyncio.wait_for(interpret_text(provider, transcript.strip(), catalog), timeout=10)
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="La interpretación excedió 10 segundos; no se propuso ningún movimiento.") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        status = response_error_status(exc)
+        detail = "La cuota de IA se agotó; no se cambió al plan de pago." if status == 429 else "El proveedor de IA no pudo interpretar la instrucción. Revisa su disponibilidad y configuración."
+        raise HTTPException(status_code=status, detail=detail) from exc
+    return _validate_proposal(proposal, catalog, require_wake_word=True)
