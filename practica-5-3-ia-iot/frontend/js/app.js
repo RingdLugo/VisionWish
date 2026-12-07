@@ -294,12 +294,12 @@ ws.addEventListener("message", (event) => {
 });
 
 async function checkServices() {
-  if (!CONFIG.voiceApiBaseUrl) service("ai", "offline", "Configura URL HTTPS del servicio en config.js");
+  if (!CONFIG.voiceApiBaseUrl) service("ai", "offline", "Falta URL HTTPS");
   else {
     try {
       const health = await ai.health();
       const providerReady = Object.values(health.providers_configured ?? {}).some(Boolean);
-      service("ai", health.status === "online" && providerReady ? "online" : "error", providerReady ? "Servicio disponible" : "Configura Gemini o Groq en el servidor");
+      service("ai", health.status === "online" && providerReady ? "online" : "error", providerReady ? "Servicio disponible" : "Falta configurar proveedor");
     }
     catch (error) { service("ai", "error", error.message.slice(0, 45)); }
   }
