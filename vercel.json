@@ -11,6 +11,12 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self), microphone=()" }
       ]
+    },
+    {
+      "source": "/practica-5-3-ia-iot/frontend/(.*)",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "camera=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self), microphone=(self)" }
+      ]
     }
   ]
 }
