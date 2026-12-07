@@ -101,3 +101,97 @@ html.embed-mode footer { font-size: .6rem; }
   html.embed-mode .wave-box { height: 9rem; }
   html.embed-mode .log-panel ol { max-height: 14rem; }
 }
+
+/* El contenido embebido crece con sus controles para no cortar formularios. */
+html.embed-mode,
+html.embed-mode body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+html.embed-mode .shell {
+  height: auto;
+  min-height: 100dvh;
+  align-content: start;
+  grid-template-rows: auto auto auto auto;
+}
+html.embed-mode .intro #control-state[data-state="local"] { display: none; }
+html.embed-mode .work-grid { align-items: stretch; }
+html.embed-mode .voice-panel,
+html.embed-mode .proposal-panel,
+html.embed-mode .log-panel {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+}
+html.embed-mode .small-badge,
+html.embed-mode .state-badge {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  height: auto;
+  min-height: 2rem;
+  padding: .25rem .65rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: visible;
+  flex-shrink: 0;
+}
+html.embed-mode #recording-state { max-width: 100%; }
+html.embed-mode .privacy,
+html.embed-mode .status-message {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+html.embed-mode .proposal-card pre { max-height: 8rem; }
+html.embed-mode .voice-panel,
+html.embed-mode .proposal-panel,
+html.embed-mode .log-panel { font-size: .875rem; }
+html.embed-mode .privacy,
+html.embed-mode .status-message,
+html.embed-mode .check-line small,
+html.embed-mode .field,
+html.embed-mode .proposal-label,
+html.embed-mode .telemetry > div,
+html.embed-mode .command-chip,
+html.embed-mode .log-panel li { font-size: .75rem; }
+html.embed-mode .voice-panel .text-fallback { flex: 0 0 auto; overflow: visible; }
+html.embed-mode .voice-panel .text-fallback summary { font-size: .75rem; line-height: 1.35; }
+html.embed-mode .voice-panel .text-fallback[open] { padding-bottom: .35rem; }
+html.embed-mode .emergency-area {
+  margin-top: .3rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--line);
+}
+html.embed-mode #stop-button { width: 100%; }
+html.embed-mode {
+  --voice-disabled-bg: #e7e6eb;
+  --voice-disabled-border: #d1cfda;
+  --voice-disabled-text: #625d69;
+}
+html.embed-mode button:disabled,
+html.embed-mode button.btn-disabled {
+  background: var(--voice-disabled-bg);
+  border-color: var(--voice-disabled-border);
+  color: var(--voice-disabled-text);
+  opacity: .78;
+  filter: grayscale(.8);
+  cursor: not-allowed;
+  pointer-events: none;
+  box-shadow: none;
+  transform: none;
+}
+html.embed-mode .ai-service strong { text-overflow: clip; }
+html.embed-mode .log-panel ol { max-height: 22rem; overflow-y: auto; }
+html.embed-mode #event-log:empty::after { font-size: .875rem; }
+html.embed-mode .catalog-panel { align-self: stretch; }
+
+@media (max-width: 900px) {
+  html.embed-mode .shell { min-height: 0; }
+  html.embed-mode .voice-panel,
+  html.embed-mode .proposal-panel,
+  html.embed-mode .log-panel { min-height: 0; }
+}

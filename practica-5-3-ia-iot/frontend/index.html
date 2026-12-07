@@ -10,7 +10,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="./css/styles.css?v=4" />
-    <link rel="stylesheet" href="./css/embed.css?v=3" />
+    <link rel="stylesheet" href="./css/embed.css?v=5" />
     <script type="module" src="./js/app.js?v=6"></script>
   </head>
   <body>
@@ -68,12 +68,12 @@
             <span class="proposal-label">Propuesta JSON</span><pre id="proposal-json">Sin propuesta</pre>
           </div>
           <div class="arm-box">
-            <label class="check-line"><input id="local-mode" type="checkbox" checked /><span><strong>Modo local</strong><small>La IA propone, pero REST no recibe movimientos.</small></span></label>
+            <label class="check-line"><input id="local-mode" type="checkbox" checked /><span><strong>Simulación local</strong><small>La IA propone, pero REST no recibe movimientos.</small></span></label>
             <label class="check-line"><input id="hardware-off" type="checkbox" /><span><strong>Confirmo que el vehículo físico está desconectado</strong><small>Esta práctica no prueba motores ni ESP8266.</small></span></label>
             <button id="arm-button" class="button button-arm" type="button" disabled>Inicia sesión para habilitar</button>
           </div>
           <div class="proposal-actions"><button id="confirm-button" class="button button-primary" type="button" disabled>Confirmar y enviar</button><button id="reject-button" class="button button-light" type="button" disabled>Cancelar propuesta</button></div>
-          <button id="stop-button" class="button button-stop" type="button">■ DETENER</button>
+          <div class="emergency-area"><button id="stop-button" class="button button-stop" type="button">■ DETENER</button></div>
           <p id="proposal-status" class="status-message" role="status" aria-live="polite">Cada propuesta vence en 20 segundos y necesita confirmación explícita.</p>
           <div class="telemetry"><div><span>Latencia IA</span><strong id="ai-latency">—</strong></div><div><span>Aceptación REST</span><strong id="rest-status">Sin solicitudes</strong></div><div><span>Último evento WSS</span><strong id="wss-event">Sin eventos</strong></div></div>
         </section>
