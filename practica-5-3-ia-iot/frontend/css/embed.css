@@ -1,10 +1,98 @@
-html.embed-mode,html.embed-mode body{height:auto;min-height:0;overflow:visible;margin:0}
-html.embed-mode body{background:transparent}
-html.embed-mode .app-shell{height:auto;min-height:0;grid-template-rows:none;gap:.7rem;padding:.7rem}
-html.embed-mode .topbar,html.embed-mode .app-footer{display:none}
-html.embed-mode .service-bar{grid-template-columns:minmax(0,1fr);padding:.35rem}
-html.embed-mode .service-card:not([data-service="ai"]){display:none}
-html.embed-mode .service-card[data-service="ai"]{min-height:3.2rem}
-html.embed-mode .app-panel{height:auto;min-height:0;overflow:visible}
-html.embed-mode .intro{padding:.15rem .1rem}
-html.embed-mode .intro p{max-width:48rem}
+html.embed-mode,
+html.embed-mode body {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+html.embed-mode body { background: transparent; }
+html.embed-mode .shell {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: .45rem;
+  gap: .45rem;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+
+html.embed-mode .topbar { display: none; }
+html.embed-mode footer { display: none; }
+html.embed-mode .intro { padding: .15rem .25rem; }
+html.embed-mode .intro h1 { font-size: 1.35rem; }
+html.embed-mode .intro p { font-size: .68rem; }
+html.embed-mode .work-grid {
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr);
+  gap: .5rem;
+}
+html.embed-mode .panel {
+  min-height: 0;
+  padding: .6rem;
+  border-radius: .7rem;
+}
+html.embed-mode .voice-panel,
+html.embed-mode .proposal-panel,
+html.embed-mode .log-panel { gap: .45rem; overflow: auto; }
+html.embed-mode .panel-heading { gap: .4rem; }
+html.embed-mode .eyebrow { font-size: .56rem; }
+html.embed-mode h2 { font-size: .88rem; }
+html.embed-mode .privacy {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  padding: .4rem;
+  font-size: .64rem;
+  line-height: 1.3;
+}
+html.embed-mode .voice-heading-status { display: grid; justify-items: end; gap: .25rem; }
+html.embed-mode .ai-service { width: min(11rem, 100%); padding: .35rem .45rem; }
+html.embed-mode .ai-service span { font-size: .6rem; }
+html.embed-mode .ai-service strong { font-size: .64rem; }
+html.embed-mode .wave-box { height: clamp(5rem, 14vh, 8rem); }
+html.embed-mode .record-actions { gap: .3rem; }
+html.embed-mode .record-actions .button,
+html.embed-mode .proposal-actions .button,
+html.embed-mode .arm-box .button { padding: .48rem .5rem; font-size: .68rem; }
+html.embed-mode .continuous-actions { grid-template-columns: 1fr 1fr; }
+html.embed-mode .continuous-actions .button-stop,
+html.embed-mode #stop-button { font-size: .75rem; }
+html.embed-mode .field { font-size: .66rem; }
+html.embed-mode select,
+html.embed-mode input,
+html.embed-mode textarea { padding: .42rem; font-size: .72rem; }
+html.embed-mode .status-message,
+html.embed-mode .check-line small { font-size: .62rem; line-height: 1.3; }
+html.embed-mode .check-line { padding: .4rem; }
+html.embed-mode .check-line strong { font-size: .68rem; }
+html.embed-mode .proposal-card { min-height: 0; gap: .35rem; padding: .55rem; }
+html.embed-mode .proposal-card p { font-size: .76rem; }
+html.embed-mode .proposal-values { gap: .35rem; }
+html.embed-mode .proposal-values strong { font-size: .68rem; }
+html.embed-mode .proposal-card pre { font-size: .66rem; }
+html.embed-mode .telemetry { gap: .25rem; }
+html.embed-mode .telemetry > div { padding: .35rem; font-size: .58rem; }
+html.embed-mode .log-panel ol { min-height: 0; max-height: none; overflow: auto; }
+html.embed-mode .log-panel li { grid-template-columns: 3.2rem 1fr; gap: .3rem; padding: .35rem 0; font-size: .62rem; }
+html.embed-mode .catalog-panel { gap: .4rem; }
+html.embed-mode .catalog-panel .panel-heading { align-items: center; }
+html.embed-mode #catalog-status { font-size: .62rem; }
+html.embed-mode .command-list { gap: .3rem; }
+html.embed-mode .command-chip { padding: .3rem .45rem; font-size: .6rem; }
+html.embed-mode footer { font-size: .55rem; }
+
+@media (max-width: 900px) {
+  html.embed-mode,
+  html.embed-mode body { height: auto; min-height: 100%; overflow: visible; }
+  html.embed-mode .shell { height: auto; min-height: 100%; grid-template-rows: auto auto auto auto; }
+  html.embed-mode .work-grid { grid-template-columns: minmax(0, 1fr); }
+  html.embed-mode .voice-panel,
+  html.embed-mode .proposal-panel,
+  html.embed-mode .log-panel { overflow: visible; }
+  html.embed-mode .wave-box { height: 9rem; }
+  html.embed-mode .log-panel ol { max-height: 14rem; }
+}
