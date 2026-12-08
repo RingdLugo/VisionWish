@@ -61,7 +61,6 @@ origins = [
 app = FastAPI(
     title="Servicio auxiliar de voz 5.3",
     version="1.0.0",
-    root_path=os.getenv("VOICE_ROOT_PATH", ""),
 )
 
 app.add_middleware(
