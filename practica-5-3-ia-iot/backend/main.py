@@ -137,13 +137,47 @@ async def _measured_duration_ms(data: bytes, mime: str) -> int:
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temp:
             temp.write(data); path = temp.name
         process = await asyncio.create_subprocess_exec(
-            ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", path,
+            ffprobe, "-v", "error", "-show_entries", "format=duration:stream=duration", "-of", "default=noprint_wrappers=1:nokey=1", path,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
         stdout, _ = await asyncio.wait_for(process.communicate(), timeout=5)
         if process.returncode != 0:
             raise ValueError("ffprobe rechazó el archivo")
-        return round(float(stdout.decode().strip()) * 1000)
+        durations = []
+        for value in stdout.decode(errors="replace").splitlines():
+            try:
+                duration = float(value.strip())
+            except ValueError:
+                continue
+            if duration > 0 and duration < 60:
+                durations.append(duration)
+        if durations:
+            return round(max(durations) * 1000)
+
+        # WebM generado por MediaRecorder puede omitir la duración del contenedor.
+        # En ese caso medimos el intervalo cubierto por los paquetes de audio.
+        process = await asyncio.create_subprocess_exec(
+            ffprobe, "-v", "error", "-select_streams", "a:0", "-show_packets",
+            "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", path,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        stdout, _ = await asyncio.wait_for(process.communicate(), timeout=5)
+        if process.returncode != 0:
+            raise ValueError("ffprobe no pudo leer los paquetes de audio")
+        starts, ends = [], []
+        for line in stdout.decode(errors="replace").splitlines():
+            fields = [field.strip() for field in line.split(",")]
+            try:
+                start = float(fields[0])
+                packet_duration = float(fields[1])
+            except (IndexError, ValueError):
+                continue
+            if packet_duration > 0:
+                starts.append(start)
+                ends.append(start + packet_duration)
+        if not starts:
+            raise ValueError("ffprobe no encontró duración ni paquetes de audio medibles")
+        return round((max(ends) - min(starts)) * 1000)
     except (ValueError, asyncio.TimeoutError, OSError) as exc:
         raise HTTPException(status_code=415, detail="No se pudo comprobar la duración del audio.") from exc
     finally:
