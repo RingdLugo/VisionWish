@@ -369,7 +369,8 @@ function removeWakeWord(value) {
 
 function isStopPhrase(value) {
   const phrase = removeWakeWord(value);
-  return /\b(apagate|detente|deten|para todo|deten todo|apaga todo|cancela movimiento|parada general)\b/.test(phrase);
+  return /\b(finalizar|finaliza|terminar|termina)(?:\s+(?:la\s+)?escucha)?\b/.test(phrase)
+    || /\b(apagate|detente|deten|para todo|deten todo|apaga todo|cancela movimiento|parada general)\b/.test(phrase);
 }
 
 function stopContinuousUi(reason) {
@@ -437,7 +438,7 @@ async function processContinuousPhrase(transcript, epoch) {
     while (continuousActive && epoch === continuousEpoch && controller.armed && controller.motionActive) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `Listo para otra orden. Última: ${command.nombre}. Di “OT, apágate” para detener.`;
+    if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `Listo para otra orden. Última: ${command.nombre}. Di “OT, finalizar” o pulsa DETENER para cerrar la escucha.`;
   } catch (error) {
     if (epoch !== continuousEpoch || error.name === "AbortError") return;
     $("#continuous-transcript").textContent = `No se envió: ${error.message}`;
@@ -471,7 +472,7 @@ function startContinuousListening() {
   try {
     continuousListener.start(); continuousActive = true; continuousEpoch += 1;
     $("#listen-start").disabled = true; $("#listen-finish").disabled = false;
-    $("#continuous-transcript").textContent = "Escucha activa. Di “OT” y una instrucción; cada orden se procesa por separado.";
+    $("#continuous-transcript").textContent = "Escucha activa entre órdenes. Di “OT” y una instrucción; di “OT, finalizar” o pulsa DETENER para cerrarla.";
     if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: "listening", message: "Escucha de voz activa" }, location.origin);
     updateSafety();
   } catch (error) { $("#continuous-transcript").textContent = error.message; log(error.message, "error"); }
@@ -547,6 +548,7 @@ $("#reject-button").addEventListener("click", () => {
 });
 
 $("#stop-button").addEventListener("click", async () => {
+  if (continuousActive) stopContinuousUi("DETENER pulsado; escucha finalizada.");
   failCurrentProposal("DETENER prioritario: propuesta cancelada.");
   if (audio.recording) audio.cancel();
   $("#proposal-status").textContent = "DETENER se envía directamente por REST; no pasa por la IA.";

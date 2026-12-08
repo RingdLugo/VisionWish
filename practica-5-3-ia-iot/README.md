@@ -1,6 +1,6 @@
 # Práctica 5.3 · Pestaña Voz IA dentro de Visión
 
-Módulo de voz dentro de la pestaña **Voz IA** de Visión. Comparte la sesión, unidad, catálogo REST y WSS de la página principal. Tiene dos opciones: grabar una frase y revisar la propuesta, o iniciar escucha continua. En escucha continua se dice “OT” antes de cada instrucción; después de armar el envío, una orden válida se envía automáticamente y el control sigue escuchando. El botón **Finalizar escucha y DETENER** y la frase “OT, apágate” paran la escucha y solicitan DETENER. El hardware físico debe permanecer desconectado.
+Módulo de voz dentro de la pestaña **Voz IA** de Visión. Comparte la sesión, unidad, catálogo REST y WSS de la página principal. Tiene dos opciones: grabar una frase y revisar la propuesta, o iniciar escucha continua. En escucha continua se dice “OT” antes de cada instrucción; después de armar el envío, una orden válida se envía automáticamente y el control sigue escuchando. La frase “OT, finalizar” o el botón **DETENER** cierra la escucha y solicita DETENER. El hardware físico debe permanecer desconectado.
 
 ## Flujo y contratos conocidos
 
@@ -21,9 +21,9 @@ Los comandos que comparten código para encender/apagar (sonido y LED) solo se a
 1. Abre la pestaña **Voz IA** dentro de Visión y permite el reconocimiento del micrófono.
 2. Con **Modo local** activado, pulsa **Iniciar escucha continua** y prueba: «OT, avanza», «OT, ve hacia atrás», «OT, gira a la izquierda», «OT, gira la cabina a la derecha», «OT, sube la pala», «OT, apaga el sonido» o «OT, apaga el LED». En local solo se simula; no llama IA, REST ni WSS.
 3. Para enviar comandos reales, inicia sesión en Visión, deja el hardware físicamente desconectado, confirma esa condición, desactiva modo local, conecta WSS y pulsa **Habilitar envío**. Luego inicia escucha. Cada frase debe empezar con «OT» y contener una sola orden. El código consulta el catálogo activo y envía el ID correspondiente por el contrato REST de movimiento; no crea ni adivina rutas para cada API.
-4. Di «OT, apágate» o pulsa **Finalizar escucha** para terminar y solicitar DETENER. Al perder WSS, cambiar de unidad o cambiar de pestaña, la escucha se detiene y hace falta habilitarla de nuevo.
+4. Di «OT, finalizar» o pulsa **DETENER** para terminar y solicitar DETENER. Al perder WSS, cambiar de unidad o cambiar de pestaña, la escucha se detiene por seguridad y hace falta habilitarla de nuevo.
 
-La escucha continua requiere que el navegador implemente Web Speech `SpeechRecognition`. La compatibilidad es limitada y algunos navegadores procesan el audio mediante un servicio remoto; el botón **Grabar** permanece disponible como alternativa. La documentación de [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) explica esa disponibilidad y el tratamiento de audio según el navegador.
+La escucha continua requiere que el navegador implemente Web Speech `SpeechRecognition`. Permanece activa entre órdenes y se cierra con «OT, finalizar» o el botón **DETENER**; también se detiene ante pérdida de sesión, WSS, errores o al ocultar la pestaña por seguridad. Algunos navegadores procesan el audio mediante un servicio remoto; el botón **Grabar** permanece disponible como alternativa de una sola frase. La documentación de [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) explica esa disponibilidad y el tratamiento de audio según el navegador.
 
 ## Ejecutar en local
 
@@ -64,10 +64,11 @@ Referencias oficiales que conviene revisar antes de elegir el modelo: [Gemini au
 
 - La página principal incluye esta sección dentro de su pestaña **Voz IA**. El frontend se publica junto con el resto de Visión en Vercel.
 - El servicio de IA auxiliar **no queda publicado automáticamente** con Vercel: debe instalarse y exponerse por HTTPS antes de habilitar escucha continua con comandos reales.
-- La URL `voiceApiBaseUrl` de producción permanece vacía hasta conocer dónde se desplegó el servicio auxiliar. Por eso el sitio actual todavía no puede llamar a Gemini/Groq para órdenes reales; modo local solo comprueba reconocimiento y frases.
+- La URL de producción `voiceApiBaseUrl` apunta a `https://iotalis.duckdns.org/voice-ai`; el auxiliar se publica detrás de IIS/ARR y no se expone directamente el puerto 8001.
 - En Vercel, la política permite micrófono y carga en iframe solo dentro del mismo sitio. La pestaña integrada solicita el permiso del micrófono al iniciar la grabación.
 - Antes de habilitar escucha real, cambia `voiceApiBaseUrl` en `frontend/config.js` por la URL HTTPS del servicio auxiliar. No expongas el puerto 8001 directamente. Agrega `https://vision-self-eight.vercel.app` a `VOICE_CORS_ORIGINS` del servicio auxiliar. La API AWS valida el token y entrega el catálogo; no se modifica su configuración ni se llama a MySQL desde el navegador.
 - Ejecuta FastAPI detrás del proxy HTTPS existente. No publiques `.env`, claves Gemini/Groq, contraseñas ni tokens. Configura límite de peticiones también en el proxy: el contador en memoria de este ejemplo es solo local por proceso.
+- En Windows Server, instala FFmpeg para disponer de `ffprobe`: `winget install --id Gyan.FFmpeg -e`. Abre una consola nueva, verifica `ffprobe -version` y reinicia Uvicorn para que detecte el ejecutable. El estado `/health` debe cambiar de `wav-only` a `ffprobe`; sin él, el botón **Grabar** no puede validar WebM/MP4/Ogg/MP3. La escucha continua usa la transcripción del navegador y no necesita `ffprobe`.
 - Un sitio bajo `https://ringdlugo.github.io/VisionWish/...` comparte el origen `https://ringdlugo.github.io`; el camino de la página no forma parte del origen CORS.
 
 ## Validación desde Postman
