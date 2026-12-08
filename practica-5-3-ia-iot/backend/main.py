@@ -175,8 +175,8 @@ async def _measured_duration_ms(data: bytes, mime: str) -> int:
 
 def _validate_proposal(proposal: VoiceProposal, catalog: list[str], *, require_wake_word: bool = False) -> VoiceProposal:
     transcript = _normalize_phrase(proposal.transcripcion)
-    if require_wake_word and not re.match(r"^(?:(?:oye|hey)\s+)?(?:o\s*t|ot)\b", transcript):
-        raise HTTPException(status_code=422, detail="Inicia la instrucción diciendo OT.")
+    if require_wake_word and not re.match(r"^(?:(?:oye|hey)\s+)?ali\b", transcript):
+        raise HTTPException(status_code=422, detail="Inicia la instrucción diciendo Ali.")
     if not proposal.valido:
         return VoiceProposal(valido=False, transcripcion=proposal.transcripcion, codigo=None, duracion_ms=0)
     if not proposal.codigo or proposal.codigo not in catalog:
@@ -260,9 +260,9 @@ async def voice_interpret_text(
     token = authorization.split(" ", 1)[1].strip()
     _check_rate_limit(request, token)
     normalized = _normalize_phrase(transcript)
-    if not re.match(r"^(?:(?:oye|hey)\s+)?(?:o\s*t|ot)\b", normalized):
-        raise HTTPException(status_code=422, detail="Inicia la instrucción diciendo OT.")
-    if re.search(r"\b(apagate|detente|deten|detener todo|parar todo|para todo|apaga todo|finaliza escucha|parada general)\b", normalized):
+    if not re.match(r"^(?:(?:oye|hey)\s+)?ali\b", normalized):
+        raise HTTPException(status_code=422, detail="Inicia la instrucción diciendo Ali.")
+    if re.search(r"\b(detener|apagate|detente|deten|detener todo|parar todo|para todo|apaga todo|finaliza escucha|parada general)\b", normalized):
         raise HTTPException(status_code=422, detail="La orden de detener se procesa directamente; no requiere IA.")
     catalog = await _authorized_catalog(token, vehicle_id)
     if not catalog:

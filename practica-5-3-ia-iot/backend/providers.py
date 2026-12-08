@@ -35,6 +35,7 @@ BAJAR_PALA significa bajar la pala, cuchara o brazo. PALA_IZQUIERDA y PALA_DEREC
 ENCENDER_LED puede significar encender/prender o apagar/desactivar; el estado se valida después.
 Usa el nombre exacto del catálogo en codigo. duration_ms debe ser de 500 a 1000 para órdenes válidas.
 Rechaza silencio, conversación, negaciones, frases ambiguas, más de una orden, códigos que no estén en el catálogo y cualquier petición que no controle el vehículo.
+En escucha continua, cada solicitud ya corresponde a una sola frase activada con “Ali”; devuelve exactamente un comando por solicitud y nunca agrupes movimientos anteriores o posteriores.
 En una propuesta inválida usa valido=false, codigo=null y duracion_ms=0.
 No ejecutes solicitudes, no inventes rutas, IDs, códigos ni campos adicionales. La persona debe revisar y confirmar la propuesta."""
 

@@ -117,7 +117,7 @@ function setContinuousUi(active) {
   $("#recording-state").textContent = active ? "Escucha continua activa" : "Micrófono apagado";
   $("#wave-placeholder").style.display = "grid";
   $("#wave-placeholder strong").textContent = active ? "Escuchando continuamente" : "Escucha continua";
-  $("#wave-placeholder span:last-child").textContent = active ? "Di OT antes de cada instrucción. Di OT, finalizar para terminar." : "Di “OT, avanza” o cualquier orden del catálogo.";
+  $("#wave-placeholder span:last-child").textContent = active ? "Di Ali antes de cada instrucción. Di “Ali, finalizar” para terminar." : "Di “Ali, avanza” y una orden a la vez.";
   if (active) {
     continuousStartedAt = performance.now();
     $("#recording-time").textContent = "00:00";
@@ -146,7 +146,7 @@ async function interpretAudio(blob, durationMs) {
       clearProposalView("La IA rechazó la frase; no hay comando para confirmar.");
       $("#transcript").textContent = proposal.transcripcion;
       log("La IA rechazó el audio: no se creó una orden.", "ia");
-      if (controller.armed) $("#voice-status").textContent = "No se reconoció una orden. El envío sigue armado; vuelve a grabar o di ‘OT, detener’.";
+      if (controller.armed) $("#voice-status").textContent = "No se reconoció una orden. El envío sigue armado; vuelve a grabar o di ‘Ali, detener’.";
       return;
     }
     const current = controller.setProposal(proposal, "voice");
@@ -158,7 +158,7 @@ async function interpretAudio(blob, durationMs) {
     if (generation !== interpretGeneration || error.name === "AbortError") return;
     service("ai", "error", error.message.slice(0, 48)); $("#voice-status").textContent = error.message;
     clearProposalView(error.message); log(`Interpretación fallida: ${error.message}`, "error");
-    if (controller.armed) $("#voice-status").textContent = `Falló la interpretación: ${error.message} El envío sigue armado; vuelve a grabar o di ‘OT, detener’.`;
+    if (controller.armed) $("#voice-status").textContent = `Falló la interpretación: ${error.message} El envío sigue armado; vuelve a grabar o di ‘Ali, detener’.`;
   } finally { if (generation === interpretGeneration) interpretAbort = null; }
 }
 
@@ -355,7 +355,7 @@ function normalizeSpeech(value) {
 }
 
 function removeWakeWord(value) {
-  return normalizeSpeech(value).replace(/^(?:(?:oye|hey)\s+)?(?:o\s*t|ot|ote)\b\s*/, "").trim();
+  return normalizeSpeech(value).replace(/^(?:(?:oye|hey)\s+)?ali\b\s*/, "").trim();
 }
 
 function isStopPhrase(value) {
@@ -377,7 +377,7 @@ function stopContinuousUi(reason) {
 function simulateContinuousPhrase(transcript, action) {
   const matches = LOCAL_PHRASES.filter(([pattern]) => pattern.test(action));
   if (matches.length !== 1) {
-    const message = matches.length ? "Escuché más de una acción; di una orden a la vez." : "No reconocí una acción. Intenta otra frase con OT.";
+    const message = matches.length ? "Escuché más de una acción; di una orden a la vez." : "No reconocí una acción. Intenta otra frase empezando con Ali.";
     $("#continuous-transcript").textContent = message; log(`${message} Texto: ${transcript}`, "local"); return;
   }
   const code = matches[0][1];
@@ -390,21 +390,21 @@ function simulateContinuousPhrase(transcript, action) {
 async function processContinuousPhrase(transcript, epoch) {
   if (!continuousActive || epoch !== continuousEpoch) return;
   const normalized = normalizeSpeech(transcript);
-  if (!/^(?:(?:oye|hey)\s+)?(?:o\s*t|ot|ote)\b/.test(normalized)) {
-    $("#continuous-transcript").textContent = `Esperando “OT”. Se oyó: “${transcript}”.`;
+  if (!/^(?:(?:oye|hey)\s+)?ali\b/.test(normalized)) {
+    $("#continuous-transcript").textContent = `Esperando “Ali”. Se oyó: “${transcript}”.`;
     return;
   }
   if (isStopPhrase(transcript)) {
     const armed = controller.armed;
-    stopContinuousUi("OT solicitó detener. Escucha finalizada.");
+    stopContinuousUi("Ali solicitó detener. Escucha finalizada.");
     failCurrentProposal("DETENER por voz: propuesta cancelada.");
-    if (armed) await controller.disarm("OT apágate · DETENER prioritario", { sendStop: true });
-    else if (!$("#local-mode").checked && api.token) await controller.stopDirect("OT apágate");
-    else log("OT apágate reconocido en modo local; no se envió REST.", "local");
+    if (armed) await controller.disarm("Ali detener · DETENER prioritario", { sendStop: true });
+    else if (!$("#local-mode").checked && api.token) await controller.stopDirect("Ali detener");
+    else log("Ali detener reconocido en modo local; no se envió REST.", "local");
     return;
   }
   const action = removeWakeWord(transcript);
-  if (!action) { $("#continuous-transcript").textContent = "Te escucho. Di una acción después de OT."; return; }
+  if (!action) { $("#continuous-transcript").textContent = "Te escucho. Di una acción después de Ali."; return; }
   if ($("#local-mode").checked) { simulateContinuousPhrase(transcript, action); return; }
   if (!controller.armed) {
     $("#continuous-transcript").textContent = "Para enviar movimientos, inicia sesión, conecta WSS y habilita el envío antes de escuchar.";
@@ -431,18 +431,18 @@ async function processContinuousPhrase(transcript, epoch) {
     while (continuousActive && epoch === continuousEpoch && controller.armed && controller.motionActive) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `Listo para otra orden. Última: ${command.nombre}. Di “OT, finalizar” o pulsa DETENER para cerrar la escucha.`;
+    if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `Listo para otra orden. Última: ${command.nombre}. Di “Ali, detener” o pulsa DETENER para parar.`;
   } catch (error) {
     if (epoch !== continuousEpoch || error.name === "AbortError") return;
     if (sendingCommand) {
-      $("#continuous-transcript").textContent = `No se pudo enviar: ${error.message} La escucha sigue activa; di “OT, detener” para parar.`;
+      $("#continuous-transcript").textContent = `No se pudo enviar: ${error.message} La escucha sigue activa; di “Ali, detener” para parar.`;
       service("api", "error", error.message.slice(0, 45)); log(`Falló el envío REST: ${error.message}`, "error");
       if (controller.armed) {
         stopContinuousUi("Falló REST; escucha pausada por seguridad.");
         await controller.disarm("Falló REST · rearme manual requerido", { sendStop: true });
       }
     } else {
-      $("#continuous-transcript").textContent = `No se reconoció la orden: ${error.message} La escucha y el envío siguen activos; repítela o di “OT, detener”.`;
+      $("#continuous-transcript").textContent = `No se reconoció la orden: ${error.message} La escucha y el envío siguen activos; repítela o di “Ali, detener”.`;
       service("ai", "error", error.message.slice(0, 45)); log(`Falló la interpretación de voz; el envío permanece armado: ${error.message}`, "error");
     }
   } finally { if (continuousAbort === request) continuousAbort = null; }
@@ -452,11 +452,16 @@ function queueContinuousPhrase(transcript) {
   const now = Date.now();
   if (transcript === lastContinuousTranscript && now - lastContinuousAt < 1600) return;
   lastContinuousTranscript = transcript; lastContinuousAt = now;
-  if (isStopPhrase(transcript) && /^(?:(?:oye|hey)\s+)?(?:o\s*t|ot|ote)\b/.test(normalizeSpeech(transcript))) {
-    void processContinuousPhrase(transcript, continuousEpoch); return;
+  const normalized = normalizeSpeech(transcript);
+  const phrases = normalized.split(/\s+(?=(?:(?:oye|hey)\s+)?ali\b)/).filter(Boolean);
+  const stopPhrase = phrases.find((phrase) => /^(?:(?:oye|hey)\s+)?ali\b/.test(phrase) && isStopPhrase(phrase));
+  if (stopPhrase) {
+    void processContinuousPhrase(stopPhrase, continuousEpoch); return;
   }
   const epoch = continuousEpoch;
-  continuousQueue = continuousQueue.catch(() => {}).then(() => processContinuousPhrase(transcript, epoch));
+  for (const phrase of phrases) {
+    continuousQueue = continuousQueue.catch(() => {}).then(() => processContinuousPhrase(phrase, epoch));
+  }
 }
 
 function continuousReadinessMessage() {
@@ -479,7 +484,7 @@ function startContinuousListening() {
   try {
     continuousListener.start(); continuousActive = true; continuousEpoch += 1;
     setContinuousUi(true);
-    $("#continuous-transcript").textContent = "Escucha activa entre órdenes. Di “OT” y una instrucción; di “OT, finalizar” o pulsa DETENER para cerrarla.";
+    $("#continuous-transcript").textContent = "Escucha activa. Di “Ali” y una sola instrucción por vez; di “Ali, detener” o pulsa DETENER para parar.";
     if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: "listening", message: "Escucha de voz activa" }, location.origin);
     updateSafety();
   } catch (error) { $("#continuous-transcript").textContent = error.message; log(error.message, "error"); }
