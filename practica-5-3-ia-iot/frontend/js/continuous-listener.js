@@ -13,7 +13,7 @@ export class ContinuousSpeechListener extends EventTarget {
 
   start() {
     if (!ContinuousSpeechListener.supported) {
-      throw new Error("Este navegador no ofrece escucha continua. Prueba otro navegador actualizado; el botón Grabar sigue disponible.");
+      throw new Error("Este navegador no ofrece escucha continua. Abre Visión en Google Chrome o Microsoft Edge para usar Grabar por voz.");
     }
     if (this.active) return;
     const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;

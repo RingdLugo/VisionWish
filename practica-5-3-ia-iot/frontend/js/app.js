@@ -18,6 +18,7 @@ let parentContextQueue = Promise.resolve();
 let parentDisarmPending = false;
 let parentVoiceReady = !EMBEDDED_IN_VISION;
 let continuousActive = false; let continuousEpoch = 0; let continuousQueue = Promise.resolve();
+let continuousStartedAt = 0;
 let continuousAbort = null; let lastContinuousTranscript = ""; let lastContinuousAt = 0;
 const vehicleId = () => Number($("#vehicle-id").value) || CONFIG.defaultVehicleId;
 const getReady = () => Boolean(api.token && commands.length && ws.isOpen && $("#hardware-off").checked && !$("#local-mode").checked && parentVoiceReady);
@@ -102,19 +103,31 @@ function drawWaveform(level) {
 }
 
 function updateRecordingTime() {
-  if (!audio.recording) return;
-  const seconds = Math.floor(Math.min(CONFIG.maxAudioDurationMs, performance.now() - audio.startedAt) / 1000);
-  $("#recording-time").textContent = `00:${String(seconds).padStart(2, "0")}`;
-  $("#audio-size").textContent = `${(audio.chunks.reduce((sum, chunk) => sum + chunk.size, 0) / 1024).toFixed(0)} KB / 2048 KB`;
+  if (!continuousActive) return;
+  const seconds = Math.floor((performance.now() - continuousStartedAt) / 1000);
+  const minutes = Math.floor(seconds / 60);
+  $("#recording-time").textContent = String(minutes).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+  $("#audio-size").textContent = "Audio no guardado · órdenes procesadas por frase";
 }
 
-function setRecordingUi(recording) {
-  document.body.classList.toggle("recording", recording);
-  $("#record-button").disabled = recording;
-  $("#finish-button").disabled = !recording; $("#cancel-button").disabled = !recording;
-  $("#recording-state").textContent = recording ? "Grabando… máximo 8 s" : "Micrófono apagado";
-  if (recording) { $("#wave-placeholder").style.display = "none"; recordingClock = setInterval(updateRecordingTime, 100); }
-  else { clearInterval(recordingClock); $("#recording-time").textContent = "00:00"; $("#wave-placeholder").style.display = "grid"; drawWaveform(0); }
+function setContinuousUi(active) {
+  document.body.classList.toggle("recording", active);
+  $("#record-button").disabled = active;
+  $("#finish-button").disabled = !active;
+  $("#recording-state").textContent = active ? "Escucha continua activa" : "Micrófono apagado";
+  $("#wave-placeholder").style.display = "grid";
+  $("#wave-placeholder strong").textContent = active ? "Escuchando continuamente" : "Escucha continua";
+  $("#wave-placeholder span:last-child").textContent = active ? "Di OT antes de cada instrucción. Di OT, finalizar para terminar." : "Di “OT, avanza” o cualquier orden del catálogo.";
+  if (active) {
+    continuousStartedAt = performance.now();
+    $("#recording-time").textContent = "00:00";
+    $("#audio-size").textContent = "Audio no guardado · órdenes procesadas por frase";
+    clearInterval(recordingClock); recordingClock = setInterval(updateRecordingTime, 250);
+  } else {
+    clearInterval(recordingClock); recordingClock = 0;
+    $("#recording-time").textContent = "00:00";
+    $("#audio-size").textContent = "Audio no guardado";
+  }
 }
 
 async function interpretAudio(blob, durationMs) {
@@ -224,23 +237,6 @@ if (EMBEDDED_IN_VISION) {
   window.addEventListener("load", publishFrameHeight); window.addEventListener("resize", publishFrameHeight);
 }
 
-audio.addEventListener("state", (event) => {
-  const { state, blob, durationMs } = event.detail;
-  if (state === "recording") {
-    failCurrentProposal("Grabación nueva: se descartó la propuesta anterior y se canceló su interpretación pendiente.");
-    setRecordingUi(true); $("#voice-status").textContent = "Grabando. Habla claramente y pulsa Finalizar.";
-    $("#proposal-badge").textContent = "Sin propuesta"; updateSafety(); log("Grabación iniciada desde el botón del micrófono.", "audio");
-  } else if (state === "finished") {
-    setRecordingUi(false);
-    const sizeKb = blob ? Math.ceil(blob.size / 1024) : 0; $("#audio-size").textContent = `${sizeKb} KB / 2048 KB`;
-    if (!blob || durationMs < 500) { $("#voice-status").textContent = "Audio vacío o demasiado corto. Graba al menos medio segundo."; return; }
-    if (blob.size > CONFIG.maxAudioBytes) { $("#voice-status").textContent = "El audio supera 2 MB. Graba una frase más corta."; return; }
-    void interpretAudio(blob, durationMs);
-  } else if (state === "cancelled") {
-    setRecordingUi(false); $("#audio-size").textContent = "0 KB / 2048 KB"; $("#voice-status").textContent = "Grabación cancelada; el audio se descartó.";
-  }
-});
-
 controller.addEventListener("state", (event) => {
   const { state, message, extra } = event.detail;
   if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: controller.disarming || parentDisarmPending ? "disarming" : continuousActive ? "listening" : controller.armed ? "armed" : "disarmed", message }, location.origin);
@@ -341,13 +337,8 @@ $("#login-form").addEventListener("submit", async (event) => {
   finally { submit.disabled = false; submit.textContent = "Conectar"; updateSafety(); }
 });
 
-$("#record-button").addEventListener("click", async () => {
-  $("#voice-status").textContent = "Solicitando permiso del micrófono…";
-  try { await audio.start(); }
-  catch (error) { $("#voice-status").textContent = error.message; log(error.message, "error"); }
-});
-$("#finish-button").addEventListener("click", () => audio.finish());
-$("#cancel-button").addEventListener("click", () => audio.cancel());
+$("#record-button").addEventListener("click", startContinuousListening);
+$("#finish-button").addEventListener("click", finishContinuousListening);
 
 const LOCAL_PHRASES = [
   [/\b(avanza|avanzar|adelante|mu[eé]vete hacia delante|mu[eé]vete hacia adelante|ve hacia delante|ve hacia adelante)\b/i, "AVANZAR"], [/\b(retrocede|retroceder|atr[aá]s|ve hacia atr[aá]s|mu[eé]vete hacia atr[aá]s)\b/i, "RETROCEDER"],
@@ -377,7 +368,7 @@ function stopContinuousUi(reason) {
   continuousActive = false; continuousEpoch += 1;
   continuousAbort?.abort(); continuousAbort = null;
   continuousListener.stop();
-  $("#listen-start").disabled = false; $("#listen-finish").disabled = true;
+  setContinuousUi(false);
   $("#continuous-transcript").textContent = reason;
   if (EMBEDDED_IN_VISION && !controller.armed) window.parent.postMessage({ type: "voice-state", state: controller.disarming ? "disarming" : "disarmed", message: reason }, location.origin);
   updateSafety(reason);
@@ -471,7 +462,7 @@ function startContinuousListening() {
   }
   try {
     continuousListener.start(); continuousActive = true; continuousEpoch += 1;
-    $("#listen-start").disabled = true; $("#listen-finish").disabled = false;
+    setContinuousUi(true);
     $("#continuous-transcript").textContent = "Escucha activa entre órdenes. Di “OT” y una instrucción; di “OT, finalizar” o pulsa DETENER para cerrarla.";
     if (EMBEDDED_IN_VISION) window.parent.postMessage({ type: "voice-state", state: "listening", message: "Escucha de voz activa" }, location.origin);
     updateSafety();
@@ -497,10 +488,7 @@ continuousListener.addEventListener("error", (event) => {
   if (controller.armed) void controller.disarm(reason, { sendStop: true });
 });
 continuousListener.addEventListener("start", () => { if (continuousActive) $("#recording-state").textContent = "Escucha continua activa"; });
-continuousListener.addEventListener("stop", () => { $("#recording-state").textContent = audio.recording ? "Grabando…" : "Micrófono apagado"; });
-
-$("#listen-start").addEventListener("click", startContinuousListening);
-$("#listen-finish").addEventListener("click", finishContinuousListening);
+continuousListener.addEventListener("stop", () => { if (!continuousActive) $("#recording-state").textContent = "Micrófono apagado"; });
 
 $("#text-test-button").addEventListener("click", () => {
   if (!$("#local-mode").checked) { $("#voice-status").textContent = "La prueba de texto solo funciona en modo local."; return; }
