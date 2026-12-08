@@ -25,6 +25,7 @@ load_dotenv()
 API_BASE_URL = os.getenv("API_BASE_URL", "https://iotalis.duckdns.org").rstrip("/")
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
 MAX_DURATION_MS = 8000
+AI_TIMEOUT_SECONDS = max(10, int(os.getenv("VOICE_AI_TIMEOUT_SECONDS", "25")))
 REQUESTS_PER_MINUTE = max(1, int(os.getenv("VOICE_REQUESTS_PER_MINUTE", "20")))
 ALLOWED_MIME = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg"}
 STOP_NAMES = {"DETENER", "PARADA_GENERAL"}
@@ -245,9 +246,9 @@ async def voice_interpret(
     if not catalog:
         raise HTTPException(status_code=422, detail="El catálogo no tiene comandos activos para interpretar.")
     try:
-        proposal = await asyncio.wait_for(interpret_audio(provider, data, mime, audio.filename or "instruccion", catalog), timeout=10)
+        proposal = await asyncio.wait_for(interpret_audio(provider, data, mime, audio.filename or "instruccion", catalog), timeout=AI_TIMEOUT_SECONDS)
     except asyncio.TimeoutError as exc:
-        raise HTTPException(status_code=504, detail="La interpretación excedió 10 segundos; no se propuso ningún movimiento.") from exc
+        raise HTTPException(status_code=504, detail=f"La interpretación excedió {AI_TIMEOUT_SECONDS} segundos; no se propuso ningún movimiento.") from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
@@ -280,9 +281,9 @@ async def voice_interpret_text(
     if not catalog:
         raise HTTPException(status_code=422, detail="El catálogo no tiene comandos activos para interpretar.")
     try:
-        proposal = await asyncio.wait_for(interpret_text(provider, transcript.strip(), catalog), timeout=10)
+        proposal = await asyncio.wait_for(interpret_text(provider, transcript.strip(), catalog), timeout=AI_TIMEOUT_SECONDS)
     except asyncio.TimeoutError as exc:
-        raise HTTPException(status_code=504, detail="La interpretación excedió 10 segundos; no se propuso ningún movimiento.") from exc
+        raise HTTPException(status_code=504, detail=f"La interpretación excedió {AI_TIMEOUT_SECONDS} segundos; no se propuso ningún movimiento.") from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
