@@ -49,10 +49,28 @@ def _normalize_phrase(value: str) -> str:
     plain = "".join(char for char in unicodedata.normalize("NFD", value.casefold()) if not unicodedata.combining(char))
     return re.sub(r"\s+", " ", plain).strip()
 
-app = FastAPI(title="Servicio auxiliar de voz 5.3", version="1.0.0")
-origins = [origin.strip() for origin in os.getenv("VOICE_CORS_ORIGINS", "http://127.0.0.1:5500,http://localhost:5500,https://vision-self-eight.vercel.app").split(",") if origin.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
-                   allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "VOICE_CORS_ORIGINS",
+        "http://127.0.0.1:5500,http://localhost:5500,https://vision-self-eight.vercel.app",
+    ).split(",")
+    if origin.strip()
+]
+
+app = FastAPI(
+    title="Servicio auxiliar de voz 5.3",
+    version="1.0.0",
+    root_path=os.getenv("VOICE_ROOT_PATH", ""),
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 @app.get("/health")

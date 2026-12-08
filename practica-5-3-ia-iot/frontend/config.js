@@ -4,7 +4,7 @@ export const CONFIG = Object.freeze({
   apiHealthPath: "/health",
   wsAccountUrl: "wss://iotalis.duckdns.org/ws/cuenta/vehiculo",
   voiceApiBaseUrl: ["localhost", "127.0.0.1"].includes(globalThis.location?.hostname)
-    ? "http://127.0.0.1:8001" : "",
+    ? "http://127.0.0.1:8001" : "https://iotalis.duckdns.org/voice-ai",
   defaultVehicleId: 1,
   requestTimeoutMs: 10000,
   aiRequestTimeoutMs: 30000,

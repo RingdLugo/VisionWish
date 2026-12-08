@@ -298,8 +298,8 @@ async function checkServices() {
   else {
     try {
       const health = await ai.health();
-      const providerReady = Object.values(health.providers_configured ?? {}).some(Boolean);
-      service("ai", health.status === "online" && providerReady ? "online" : "error", providerReady ? "Servicio disponible" : "Falta configurar proveedor");
+      const geminiReady = Boolean(health.providers_configured?.gemini);
+      service("ai", health.status === "online" && geminiReady ? "online" : "error", geminiReady ? "Gemini disponible" : "Configura Gemini en el servidor");
     }
     catch (error) { service("ai", "error", error.message.slice(0, 45)); }
   }
