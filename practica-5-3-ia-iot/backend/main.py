@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from providers import interpret_audio, interpret_text, response_error_status
+from providers import ALIASES, interpret_audio, interpret_text, response_error_status
 from schemas import VoiceProposal
 
 load_dotenv()
@@ -30,19 +30,6 @@ REQUESTS_PER_MINUTE = max(1, int(os.getenv("VOICE_REQUESTS_PER_MINUTE", "20")))
 ALLOWED_MIME = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg"}
 STOP_NAMES = {"DETENER", "PARADA_GENERAL"}
 NEGATION = re.compile(r"\b(no|nunca|jam[aá]s|det[eé]n(te|ga)?\s+de)\b", re.I)
-ALIASES = {
-    "AVANZAR": ("avanza", "avanzar", "adelante", "muévete hacia delante", "muévete hacia adelante", "ve hacia delante", "ve hacia adelante"),
-    "RETROCEDER": ("retrocede", "retroceder", "hacia atrás", "hacia atras", "ve hacia atrás", "ve hacia atras", "muévete hacia atrás", "muévete hacia atras"),
-    "GIRAR_IZQUIERDA": ("gira a la izquierda", "girar a la izquierda", "giro a la izquierda", "gira las orugas a la izquierda", "gira la excavadora hacia la izquierda", "gira hacia la izquierda"),
-    "GIRAR_DERECHA": ("gira a la derecha", "girar a la derecha", "giro a la derecha", "gira las orugas a la derecha", "gira la excavadora hacia la derecha", "gira hacia la derecha"),
-    "SUBIR_PALA": ("sube la pala", "subir la pala", "levanta la pala", "eleva la pala"),
-    "BAJAR_PALA": ("baja la pala", "bajar la pala", "desciende la pala", "baja la cuchara"),
-    "PALA_IZQUIERDA": ("gira la pala a la izquierda", "gira la cabina a la izquierda", "mueve la pala a la izquierda", "mover la pala a la izquierda"),
-    "PALA_DERECHA": ("gira la pala a la derecha", "gira la cabina a la derecha", "mueve la pala a la derecha", "mover la pala a la derecha"),
-    "ACTIVAR_SONIDO": ("activa el sonido", "activa sonido", "enciende el sonido", "enciende sonido", "apaga el sonido", "apaga sonido", "desactiva el sonido"),
-    "ENCENDER_LED": ("enciende el led", "enciende led", "enciende la luz led", "apaga el led", "apaga led", "apaga la luz led", "activa el led", "activa led", "desactiva el led"),
-    "ACTIVAR_MODO": ("activa el modo", "activa modo", "desactiva el modo", "desactiva modo"),
-}
 requests_by_client: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -205,7 +192,7 @@ def _validate_proposal(proposal: VoiceProposal, catalog: list[str], *, require_w
     if mentioned != {proposal.codigo}:
         raise HTTPException(status_code=422, detail="La transcripción no corresponde de forma clara al comando propuesto.")
     if proposal.codigo in {"ACTIVAR_SONIDO", "ENCENDER_LED", "ACTIVAR_MODO"}:
-        state_words = re.findall(r"\b(apaga|apagar|desactiva|desactivar|enciende|encender|activa|activar)\b", transcript)
+        state_words = re.findall(r"\b(apaga|apagar|desactiva|desactivar|enciende|encender|prende|prender|activa|activar)\b", transcript)
         if len(state_words) != 1:
             raise HTTPException(status_code=422, detail="La instrucción debe decir claramente si quieres activar o desactivar.")
     if not 500 <= proposal.duracion_ms <= 1000:

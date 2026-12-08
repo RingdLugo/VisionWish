@@ -85,7 +85,7 @@ function outputStateFor(proposal) {
   if (!["ACTIVAR_SONIDO", "ENCENDER_LED", "ACTIVAR_MODO"].includes(name)) return undefined;
   const phrase = String(proposal.transcripcion ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (/\b(apaga|apagar|desactiva|desactivar)\b/.test(phrase)) return false;
-  if (/\b(enciende|encender|activa|activar)\b/.test(phrase)) return true;
+  if (/\b(enciende|encender|prende|prender|activa|activar)\b/.test(phrase)) return true;
   throw new Error("La voz no dejó claro si quieres encender o apagar; repite la instrucción.");
 }
 
@@ -343,10 +343,10 @@ $("#finish-button").addEventListener("click", finishContinuousListening);
 const LOCAL_PHRASES = [
   [/\b(avanza|avanzar|adelante|mu[eé]vete hacia delante|mu[eé]vete hacia adelante|ve hacia delante|ve hacia adelante)\b/i, "AVANZAR"], [/\b(retrocede|retroceder|atr[aá]s|ve hacia atr[aá]s|mu[eé]vete hacia atr[aá]s)\b/i, "RETROCEDER"],
   [/\b(gira|girar)\s+(a\s+la\s+)?izquierda\b/i, "GIRAR_IZQUIERDA"], [/\b(gira|girar)\s+(a\s+la\s+)?derecha\b/i, "GIRAR_DERECHA"],
-  [/\b(subir|sube|levanta)\s+(la\s+)?pala\b/i, "SUBIR_PALA"], [/\b(bajar|baja|desciende)\s+(la\s+)?pala\b/i, "BAJAR_PALA"],
-  [/\b(gira|girar)\s+(la\s+)?(pala|cabina)\s+(a\s+la\s+)?izquierda\b/i, "PALA_IZQUIERDA"], [/\b(gira|girar)\s+(la\s+)?(pala|cabina)\s+(a\s+la\s+)?derecha\b/i, "PALA_DERECHA"],
+  [/\b(subir|sube|levanta)\s+(la\s+)?pala\b/i, "SUBIR_PALA"], [/\b(bajar|baja|desciende)\s+(la\s+)?(pala|cuchara|cuchar[oó]n|brazo)\b/i, "BAJAR_PALA"],
+  [/\b(gira|girar|mueve|mover|desplaza)\s+(la\s+)?(pala|cabina|cuchara|brazo)\s+(hacia\s+)?(a\s+la\s+)?izquierda\b/i, "PALA_IZQUIERDA"], [/\b(gira|girar|mueve|mover|desplaza)\s+(la\s+)?(pala|cabina|cuchara|brazo)\s+(hacia\s+)?(a\s+la\s+)?derecha\b/i, "PALA_DERECHA"],
   [/\b(enciende|encender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(el\s+)?sonido\b/i, "ACTIVAR_SONIDO"],
-  [/\b(enciende|encender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(el\s+)?led\b/i, "ENCENDER_LED"],
+  [/\b(enciende|encender|prende|prender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(la\s+|el\s+)?(luz|led)(\s+led)?\b/i, "ENCENDER_LED"],
   [/\b(activa|activar|desactiva|desactivar)\s+(el\s+)?modo\b/i, "ACTIVAR_MODO"],
 ];
 

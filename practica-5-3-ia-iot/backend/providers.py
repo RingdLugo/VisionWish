@@ -6,11 +6,33 @@ from typing import Any
 from schemas import VoiceProposal
 
 
+ALIASES = {
+    "AVANZAR": ("avanza", "avanzar", "adelante", "muévete hacia delante", "muévete hacia adelante", "ve hacia delante", "ve hacia adelante"),
+    "RETROCEDER": ("retrocede", "retroceder", "hacia atrás", "hacia atras", "ve hacia atrás", "ve hacia atras", "muévete hacia atrás", "muévete hacia atras"),
+    "GIRAR_IZQUIERDA": ("gira a la izquierda", "girar a la izquierda", "giro a la izquierda", "gira las orugas a la izquierda", "gira la excavadora hacia la izquierda", "gira hacia la izquierda"),
+    "GIRAR_DERECHA": ("gira a la derecha", "girar a la derecha", "giro a la derecha", "gira las orugas a la derecha", "gira la excavadora hacia la derecha", "gira hacia la derecha"),
+    "SUBIR_PALA": ("sube la pala", "subir la pala", "levanta la pala", "eleva la pala"),
+    "BAJAR_PALA": ("baja la pala", "bajar la pala", "baja pala", "bajar pala", "desciende la pala", "desciende pala", "baja la cuchara", "bajar la cuchara", "baja cuchara", "baja el cucharón", "baja el brazo"),
+    "PALA_IZQUIERDA": ("gira la pala a la izquierda", "gira la cabina a la izquierda", "mueve la pala a la izquierda", "mover la pala a la izquierda", "mueve la pala hacia la izquierda", "desplaza la pala a la izquierda", "mueve la cuchara a la izquierda", "mueve el brazo a la izquierda", "pala hacia la izquierda"),
+    "PALA_DERECHA": ("gira la pala a la derecha", "gira la cabina a la derecha", "mueve la pala a la derecha", "mover la pala a la derecha", "mueve la pala hacia la derecha", "desplaza la pala a la derecha", "mueve la cuchara a la derecha", "mueve el brazo a la derecha", "pala hacia la derecha"),
+    "ACTIVAR_SONIDO": ("activa el sonido", "activa sonido", "enciende el sonido", "enciende sonido", "apaga el sonido", "apaga sonido", "desactiva el sonido"),
+    "ENCENDER_LED": ("enciende el led", "enciende led", "enciende la luz led", "enciende la luz", "prende el led", "prende led", "prende la luz", "activa el led", "activa led", "apaga el led", "apaga led", "apaga la luz led", "apaga la luz", "desactiva el led", "desactiva led"),
+    "ACTIVAR_MODO": ("activa el modo", "activa modo", "desactiva el modo", "desactiva modo"),
+}
+
+
 def _instruction(catalog: list[str]) -> str:
     allowed = json.dumps(catalog, ensure_ascii=False)
+    aliases = json.dumps(
+        {name: list(phrases) for name, phrases in ALIASES.items() if name in catalog},
+        ensure_ascii=False,
+    )
     return f"""Eres un intérprete de órdenes para un simulador IoT. Recibes una grabación corta en español.
 Devuelve únicamente JSON con estas propiedades y tipos: valido (boolean), transcripcion (string), codigo (string o null), duracion_ms (integer).
 Solo propón exactamente un movimiento cuyo nombre aparezca en este catálogo activo: {allowed}.
+Asocia las frases a los nombres exactos usando estas equivalencias: {aliases}
+BAJAR_PALA significa bajar la pala, cuchara o brazo. PALA_IZQUIERDA y PALA_DERECHA mueven la pala/cuchara; GIRAR_IZQUIERDA y GIRAR_DERECHA giran las orugas.
+ENCENDER_LED puede significar encender/prender o apagar/desactivar; el estado se valida después.
 Usa el nombre exacto del catálogo en codigo. duration_ms debe ser de 500 a 1000 para órdenes válidas.
 Rechaza silencio, conversación, negaciones, frases ambiguas, más de una orden, códigos que no estén en el catálogo y cualquier petición que no controle el vehículo.
 En una propuesta inválida usa valido=false, codigo=null y duracion_ms=0.
