@@ -163,3 +163,16 @@ def response_error_status(exc: Exception) -> int:
     if status in (401, 403):
         return 503
     return 502
+
+
+def response_error_detail(exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    if status == 429:
+        return "Gemini rechazó la solicitud por límite de cuota. Revisa el uso y los límites del proyecto en AI Studio."
+    if status in (401, 403):
+        return "Gemini rechazó la clave o el acceso del proyecto. Revisa GEMINI_API_KEY y que la clave pertenezca al proyecto habilitado."
+    if status == 404:
+        return "Gemini no encontró el modelo configurado. Revisa el nombre de GEMINI_MODEL y su disponibilidad para la clave."
+    if status == 400:
+        return "Gemini rechazó el formato o contenido de la instrucción. Prueba una frase breve y clara."
+    return "Gemini no pudo interpretar la instrucción. Revisa la conexión, el proyecto y la configuración del proveedor."

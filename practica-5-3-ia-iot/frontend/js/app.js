@@ -452,10 +452,19 @@ function queueContinuousPhrase(transcript) {
   continuousQueue = continuousQueue.catch(() => {}).then(() => processContinuousPhrase(transcript, epoch));
 }
 
+function continuousReadinessMessage() {
+  if (!api.token) return "La cuenta de Visión no está conectada. Inicia sesión desde la página principal.";
+  if (!commands.length) return "La sesión está conectada, pero falta cargar el catálogo API.";
+  if (!ws.isOpen) return "La sesión está conectada, pero WSS no está autorizado.";
+  if (!$("#hardware-off").checked) return "Confirma que el vehículo físico está desconectado.";
+  if ($("#local-mode").checked) return "Desactiva Simulación local para enviar movimientos.";
+  return "La sesión y WSS siguen conectados. El control quedó desarmado; pulsa Habilitar envío y después Grabar.";
+}
+
 function startContinuousListening() {
   if (continuousActive) return;
   if (!$("#local-mode").checked && !controller.armed) {
-    $("#continuous-transcript").textContent = "Primero inicia sesión, verifica WSS y pulsa Habilitar envío. El hardware debe estar desconectado."; return;
+    $("#continuous-transcript").textContent = continuousReadinessMessage(); return;
   }
   if (!$("#local-mode").checked && !ai.baseUrl) {
     $("#continuous-transcript").textContent = "Falta publicar y configurar la URL HTTPS del servicio de IA. En modo local puedes probar el reconocimiento."; return;

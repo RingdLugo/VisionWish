@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from providers import ALIASES, interpret_audio, interpret_text, response_error_status
+from providers import ALIASES, interpret_audio, interpret_text, response_error_detail, response_error_status
 from schemas import VoiceProposal
 
 load_dotenv()
@@ -242,7 +242,7 @@ async def voice_interpret(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         status = response_error_status(exc)
-        detail = "La cuota de IA se agotó; no se cambió al plan de pago." if status == 429 else "El proveedor de IA no pudo interpretar el audio. Revisa su disponibilidad y configuración."
+        detail = response_error_detail(exc)
         raise HTTPException(status_code=status, detail=detail) from exc
     return _validate_proposal(proposal, catalog)
 
@@ -277,6 +277,6 @@ async def voice_interpret_text(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         status = response_error_status(exc)
-        detail = "La cuota de IA se agotó; no se cambió al plan de pago." if status == 429 else "El proveedor de IA no pudo interpretar la instrucción. Revisa su disponibilidad y configuración."
+        detail = response_error_detail(exc)
         raise HTTPException(status_code=status, detail=detail) from exc
     return _validate_proposal(proposal, catalog, require_wake_word=True)
