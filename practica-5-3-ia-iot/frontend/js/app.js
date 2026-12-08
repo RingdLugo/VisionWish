@@ -146,7 +146,7 @@ async function interpretAudio(blob, durationMs) {
       clearProposalView("La IA rechazó la frase; no hay comando para confirmar.");
       $("#transcript").textContent = proposal.transcripcion;
       log("La IA rechazó el audio: no se creó una orden.", "ia");
-      if (controller.armed) await controller.disarm("Propuesta inválida · control desarmado", { sendStop: true });
+      if (controller.armed) $("#voice-status").textContent = "No se reconoció una orden. El envío sigue armado; vuelve a grabar o di ‘OT, detener’.";
       return;
     }
     const current = controller.setProposal(proposal, "voice");
@@ -158,7 +158,7 @@ async function interpretAudio(blob, durationMs) {
     if (generation !== interpretGeneration || error.name === "AbortError") return;
     service("ai", "error", error.message.slice(0, 48)); $("#voice-status").textContent = error.message;
     clearProposalView(error.message); log(`Interpretación fallida: ${error.message}`, "error");
-    if (controller.armed) await controller.disarm("Error de IA · salida desarmada", { sendStop: true });
+    if (controller.armed) $("#voice-status").textContent = `Falló la interpretación: ${error.message} El envío sigue armado; vuelve a grabar o di ‘OT, detener’.`;
   } finally { if (generation === interpretGeneration) interpretAbort = null; }
 }
 
@@ -361,7 +361,7 @@ function removeWakeWord(value) {
 function isStopPhrase(value) {
   const phrase = removeWakeWord(value);
   return /\b(finalizar|finaliza|terminar|termina)(?:\s+(?:la\s+)?escucha)?\b/.test(phrase)
-    || /\b(apagate|detente|deten|para todo|deten todo|apaga todo|cancela movimiento|parada general)\b/.test(phrase);
+    || /\b(detener|deten|detente|apagate|para todo|deten todo|apaga todo|cancela movimiento|parada general)\b/.test(phrase);
 }
 
 function stopContinuousUi(reason) {
@@ -413,6 +413,7 @@ async function processContinuousPhrase(transcript, epoch) {
   const request = new AbortController(); continuousAbort = request;
   $("#continuous-transcript").textContent = `Interpretando: “${transcript}”…`;
   service("ai", "checking", "Interpretando instrucción…");
+  let sendingCommand = false;
   try {
     const proposal = await ai.interpretText(transcript, $("#provider").value, api.token, vehicleId(), request.signal);
     if (!continuousActive || epoch !== continuousEpoch) return;
@@ -425,6 +426,7 @@ async function processContinuousPhrase(transcript, epoch) {
     if (!command) throw new Error("El comando ya no aparece en el catálogo activo.");
     showProposal({ ...current, commandName: `${command.nombre} · código ${command.codigo}` }, proposal.latencyMs);
     $("#continuous-transcript").textContent = `Orden reconocida: ${command.nombre}. Enviando por REST…`;
+    sendingCommand = true;
     await controller.confirm({ localMode: false, outputState: outputStateFor(current) });
     while (continuousActive && epoch === continuousEpoch && controller.armed && controller.motionActive) {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -432,11 +434,16 @@ async function processContinuousPhrase(transcript, epoch) {
     if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `Listo para otra orden. Última: ${command.nombre}. Di “OT, finalizar” o pulsa DETENER para cerrar la escucha.`;
   } catch (error) {
     if (epoch !== continuousEpoch || error.name === "AbortError") return;
-    $("#continuous-transcript").textContent = `No se envió: ${error.message}`;
-    service("ai", "error", error.message.slice(0, 45)); log(`Falló la orden de voz: ${error.message}`, "error");
-    if (controller.armed) {
-      stopContinuousUi("Falló la orden; escucha y envío detenidos por seguridad.");
-      await controller.disarm("Falló la orden de voz · DETENER prioritario", { sendStop: true });
+    if (sendingCommand) {
+      $("#continuous-transcript").textContent = `No se pudo enviar: ${error.message} La escucha sigue activa; di “OT, detener” para parar.`;
+      service("api", "error", error.message.slice(0, 45)); log(`Falló el envío REST: ${error.message}`, "error");
+      if (controller.armed) {
+        stopContinuousUi("Falló REST; escucha pausada por seguridad.");
+        await controller.disarm("Falló REST · rearme manual requerido", { sendStop: true });
+      }
+    } else {
+      $("#continuous-transcript").textContent = `No se reconoció la orden: ${error.message} La escucha y el envío siguen activos; repítela o di “OT, detener”.`;
+      service("ai", "error", error.message.slice(0, 45)); log(`Falló la interpretación de voz; el envío permanece armado: ${error.message}`, "error");
     }
   } finally { if (continuousAbort === request) continuousAbort = null; }
 }
