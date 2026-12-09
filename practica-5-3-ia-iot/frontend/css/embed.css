@@ -102,19 +102,6 @@ html.embed-mode footer { font-size: .6rem; }
   html.embed-mode .log-panel ol { max-height: 14rem; }
 }
 
-/* El contenido embebido crece con sus controles para no cortar formularios. */
-html.embed-mode,
-html.embed-mode body {
-  height: auto;
-  min-height: 100%;
-  overflow: visible;
-}
-html.embed-mode .shell {
-  height: auto;
-  min-height: 100dvh;
-  align-content: start;
-  grid-template-rows: auto auto auto;
-}
 html.embed-mode .intro #control-state[data-state="local"] { display: none; }
 html.embed-mode .work-grid { align-items: stretch; }
 html.embed-mode .voice-panel,
@@ -200,11 +187,29 @@ html.embed-mode .log-panel #event-log {
 html.embed-mode .log-panel #event-log li { flex: 1 0 auto; }
 
 @media (max-width: 900px) {
-  html.embed-mode .shell { min-height: 0; }
+  html.embed-mode,
+  html.embed-mode body { height: auto; min-height: 100%; overflow: visible; }
+  html.embed-mode .shell { height: auto; min-height: 0; align-content: start; grid-template-rows: auto auto auto; }
   html.embed-mode .work-grid { grid-template-columns: minmax(0, 1fr); }
   html.embed-mode .voice-panel,
   html.embed-mode .proposal-panel,
-  html.embed-mode .log-panel { min-height: 0; }
+  html.embed-mode .log-panel { height: auto; min-height: 0; overflow: visible; }
   html.embed-mode .log-panel #event-log { max-height: none; overflow: visible; }
   html.embed-mode .log-panel #event-log li { flex: 0 0 auto; }
+}
+
+/* En escritorio, la vista integrada ocupa el panel completo de Visión. */
+@media (min-width: 901px) {
+  html.embed-mode,
+  html.embed-mode body { height: 100%; min-height: 0; overflow: hidden; }
+  html.embed-mode .shell {
+    height: 100%;
+    min-height: 0;
+    align-content: stretch;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  html.embed-mode .work-grid { min-height: 0; }
+  html.embed-mode .voice-panel,
+  html.embed-mode .proposal-panel,
+  html.embed-mode .log-panel { height: 100%; min-height: 0; overflow: hidden; }
 }

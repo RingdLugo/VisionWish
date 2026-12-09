@@ -85,7 +85,7 @@ $("#voice-frame").addEventListener("load", () => {
 });
 window.addEventListener("message", (event) => {
   if (event.origin !== location.origin || event.source !== $("#voice-frame").contentWindow) return;
-  if (event.data?.type === "voice-height" && Number.isFinite(event.data.height)) {
+  if (event.data?.type === "voice-height" && Number.isFinite(event.data.height) && window.matchMedia("(max-width: 900px)").matches) {
     $("#voice-frame").style.height = `${Math.min(5000, Math.max(1, Math.ceil(event.data.height)))}px`;
   }
   if (event.data?.type === "voice-state") {
