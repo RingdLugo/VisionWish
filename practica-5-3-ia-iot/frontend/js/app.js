@@ -70,7 +70,7 @@ function clearProposalView(message = "") {
 function showProposal(proposal, latency = null, local = false) {
   $("#transcript").textContent = proposal.transcripcion;
   $("#proposal-command").textContent = proposal.commandName ?? proposal.codigo;
-  $("#proposal-duration").textContent = `${proposal.duracion_ms} ms`;
+  $("#proposal-duration").textContent = local ? "Solo simulada" : "Hasta otra orden o DETENER";
   $("#proposal-json").textContent = JSON.stringify({ valido: true, transcripcion: proposal.transcripcion, codigo: proposal.codigo, duracion_ms: proposal.duracion_ms }, null, 2);
   $("#proposal-badge").textContent = local ? "Prueba local" : "Pendiente de confirmar";
   $("#ai-latency").textContent = latency === null ? "Local" : `${latency} ms`;
@@ -421,7 +421,8 @@ async function processContinuousPhrase(transcript, epoch) {
     const proposal = await ai.interpretText(transcript, $("#provider").value, api.token, vehicleId(), request.signal);
     if (!continuousActive || epoch !== continuousEpoch) return;
     if (!proposal.valido) {
-      $("#continuous-transcript").textContent = `No se envió: ${proposal.transcripcion}`;
+      const activeNote = controller.motionActive ? "El último movimiento sigue activo." : "El envío permanece armado.";
+      $("#continuous-transcript").textContent = `No se envió: ${proposal.transcripcion}. ${activeNote} Repite una orden clara o di “Ali, detener”.`;
       log(`La IA no encontró una orden válida: ${proposal.transcripcion}`, "ia"); return;
     }
     const current = controller.setProposal(proposal, "continuous-voice");
@@ -431,10 +432,7 @@ async function processContinuousPhrase(transcript, epoch) {
     $("#continuous-transcript").textContent = `Orden reconocida: ${command.nombre}. Enviando por REST…`;
     sendingCommand = true;
     await controller.confirm({ localMode: false, outputState: outputStateFor(current) });
-    while (continuousActive && epoch === continuousEpoch && controller.armed && controller.motionActive) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `Listo para otra orden. Última: ${command.nombre}. Di “Ali, detener” o pulsa DETENER para parar.`;
+    if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `${command.nombre} sigue activo hasta la siguiente orden. Di “Ali, detener” o pulsa DETENER para parar.`;
   } catch (error) {
     if (epoch !== continuousEpoch || error.name === "AbortError") return;
     if (sendingCommand) {
@@ -445,7 +443,8 @@ async function processContinuousPhrase(transcript, epoch) {
         await controller.disarm("Falló REST · rearme manual requerido", { sendStop: true });
       }
     } else {
-      $("#continuous-transcript").textContent = `No se reconoció la orden: ${error.message} La escucha y el envío siguen activos; repítela o di “Ali, detener”.`;
+      const activeNote = controller.motionActive ? "El último movimiento sigue activo." : "El envío permanece armado.";
+      $("#continuous-transcript").textContent = `No se reconoció la orden: ${error.message} ${activeNote} Repítela o di “Ali, detener”.`;
       service("ai", "error", error.message.slice(0, 45)); log(`Falló la interpretación de voz; el envío permanece armado: ${error.message}`, "error");
     }
   } finally { if (continuousAbort === request) continuousAbort = null; }

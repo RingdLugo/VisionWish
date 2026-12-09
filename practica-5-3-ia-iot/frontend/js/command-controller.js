@@ -3,11 +3,11 @@ import { CONFIG } from "../config.js";
 export class VoiceCommandController extends EventTarget {
   constructor({ api, getVehicleId, getCommands, getReady }) {
     super(); Object.assign(this, { api, getVehicleId, getCommands, getReady });
-    this.armed = false; this.disarming = false; this.proposal = null; this.motionTimer = 0; this.generation = 0; this.motionActive = false; this.pendingRequest = null;
+    this.armed = false; this.disarming = false; this.proposal = null; this.generation = 0; this.motionActive = false; this.pendingRequest = null;
   }
   arm() { if (!this.getReady()) throw new Error("Faltan sesión WSS, catálogo o confirmación de hardware desconectado."); this.armed = true; this.#emit("armed", "Envío de voz habilitado; inicia escucha continua para aceptar órdenes seguidas."); }
   async disarm(reason = "Control desarmado", { sendStop = false } = {}) {
-    this.armed = false; this.generation++; this.motionActive = false; clearTimeout(this.motionTimer); this.motionTimer = 0; this.cancelProposal(reason);
+    this.armed = false; this.generation++; this.motionActive = false; this.cancelProposal(reason);
     if (!sendStop) { this.#emit("disarmed", reason); return; }
     this.disarming = true; this.#emit("disarming", reason);
     await this.stopDirect(reason);
@@ -28,7 +28,7 @@ export class VoiceCommandController extends EventTarget {
     if (!proposal || Date.now() > proposal.expiresAt) { this.cancelProposal("La propuesta venció; no se envió."); throw new Error("La propuesta ya venció."); }
     if (localMode) { this.cancelProposal("Prueba local confirmada. No se envió REST."); this.#emit("local", `Prueba local: ${proposal.commandName} por ${proposal.duracion_ms} ms; no se envió REST.`); return { local: true }; }
     if (!this.armed || !this.getReady()) throw new Error("Habilita el envío y verifica que WSS siga conectado.");
-    if (this.motionActive || this.pendingRequest) throw new Error("Espera a que termine el pulso anterior.");
+    if (this.pendingRequest) throw new Error("La orden anterior aún se está enviando.");
     this.proposal = null; const generation = this.generation;
     this.#emit("sending", `Enviando ${proposal.commandName} por REST.`, proposal);
     const request = this.api.sendMovement(this.getVehicleId(), proposal.commandId, outputState); this.pendingRequest = request;
@@ -37,11 +37,10 @@ export class VoiceCommandController extends EventTarget {
     if (!this.armed || generation !== this.generation) return { ignored: true };
     this.#emit("accepted", `HTTP ${result.status} aceptado para ${proposal.commandName}; no confirma movimiento físico.`, { ...proposal, status: result.status });
     this.motionActive = true;
-    this.motionTimer = setTimeout(() => { if (this.armed && generation === this.generation) void this.#finishPulse(generation); }, Number(proposal.duracion_ms));
     return result;
   }
   async stopDirect(reason = "DETENER solicitado") {
-    clearTimeout(this.motionTimer); this.motionTimer = 0; this.motionActive = false; this.cancelProposal(reason);
+    this.motionActive = false; this.cancelProposal(reason);
     const stop = this.#findCommand("DETENER");
     if (!stop || !this.api.token) { this.armed = false; this.disarming = false; this.#emit("stop-unavailable", "DETENER local; inicia sesión y carga el catálogo para enviar REST."); this.#emit("disarmed", reason); return null; }
     this.armed = false; this.disarming = true; this.generation++;
@@ -49,17 +48,6 @@ export class VoiceCommandController extends EventTarget {
     await this.pendingRequest?.catch(() => {});
     try { return await this.#sendStop(stop); }
     finally { this.disarming = false; this.#emit("disarmed", reason); }
-  }
-  async #finishPulse(generation) {
-    clearTimeout(this.motionTimer); this.motionTimer = 0;
-    const stop = this.#findCommand("DETENER");
-    if (!stop || !this.api.token || !this.armed || generation !== this.generation) { this.motionActive = false; return; }
-    this.#emit("stopping", "Fin del pulso simulado · enviando DETENER; el control permanece armado.");
-    await this.pendingRequest?.catch(() => {});
-    if (!this.armed || generation !== this.generation) { this.motionActive = false; return; }
-    try { await this.#sendStop(stop); }
-    catch (error) { this.armed = false; this.generation++; this.#emit("error", `No se confirmó DETENER: ${error.message}. El control quedó desarmado.`); }
-    finally { this.motionActive = false; }
   }
   async #sendStop(stop) {
     try {
