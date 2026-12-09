@@ -198,18 +198,15 @@ html.embed-mode .log-panel #event-log li { flex: 1 0 auto; }
   html.embed-mode .log-panel #event-log li { flex: 0 0 auto; }
 }
 
-/* En escritorio, la vista integrada ocupa el panel completo de Visión. */
-@media (min-width: 901px) {
-  html.embed-mode,
-  html.embed-mode body { height: 100%; min-height: 0; overflow: hidden; }
-  html.embed-mode .shell {
-    height: 100%;
-    min-height: 0;
-    align-content: stretch;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  html.embed-mode .work-grid { min-height: 0; }
-  html.embed-mode .voice-panel,
-  html.embed-mode .proposal-panel,
-  html.embed-mode .log-panel { height: 100%; min-height: 0; overflow: hidden; }
+/* En modo integrado el documento crece para mantener controles y textos completos. */
+html.embed-mode,
+html.embed-mode body { height: auto; min-height: 100%; overflow: visible; }
+html.embed-mode .shell {
+  height: auto;
+  min-height: 100dvh;
+  align-content: start;
+  grid-template-rows: auto auto auto auto;
 }
+html.embed-mode .voice-panel,
+html.embed-mode .proposal-panel,
+html.embed-mode .log-panel { height: auto; min-height: 0; overflow: visible; }

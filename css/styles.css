@@ -342,4 +342,4 @@ select option{background:#fff;color:#34294b}
 .voice-panel{height:100%;min-height:0;overflow:hidden;padding:0}
 @media(max-width:900px){.voice-panel{height:auto;min-height:65svh;overflow:visible}#voice-frame{height:75svh;min-height:75svh}}
 @media(max-width:640px){.view-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}.view-tab{font-size:.58rem;padding:.5rem .12rem}}
-@media(min-width:901px){.workspace:has(#panel-voice:not([hidden])){overflow:hidden}.app-panel.voice-panel#panel-voice{height:100%;min-height:0;overflow:hidden;padding:0}#voice-frame{height:100%;min-height:0}}
+@media(min-width:901px){.workspace:has(#panel-voice:not([hidden])){overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}.app-panel.voice-panel#panel-voice{height:auto;min-height:100%;overflow:visible;padding:0}}
