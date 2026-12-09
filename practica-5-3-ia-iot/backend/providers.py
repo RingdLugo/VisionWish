@@ -1,6 +1,8 @@
 import asyncio
 import json
 import os
+import re
+import unicodedata
 from typing import Any
 
 from schemas import VoiceProposal
@@ -16,9 +18,31 @@ ALIASES = {
     "PALA_IZQUIERDA": ("gira la pala a la izquierda", "gira la cabina a la izquierda", "mueve la pala a la izquierda", "mover la pala a la izquierda", "mueve la pala hacia la izquierda", "desplaza la pala a la izquierda", "mueve la cuchara a la izquierda", "mueve el brazo a la izquierda", "pala hacia la izquierda"),
     "PALA_DERECHA": ("gira la pala a la derecha", "gira la cabina a la derecha", "mueve la pala a la derecha", "mover la pala a la derecha", "mueve la pala hacia la derecha", "desplaza la pala a la derecha", "mueve la cuchara a la derecha", "mueve el brazo a la derecha", "pala hacia la derecha"),
     "ACTIVAR_SONIDO": ("activa el sonido", "activa sonido", "enciende el sonido", "enciende sonido", "apaga el sonido", "apaga sonido", "desactiva el sonido"),
-    "ENCENDER_LED": ("enciende el led", "enciende led", "enciende la luz led", "enciende la luz", "prende el led", "prende led", "prende la luz", "activa el led", "activa led", "apaga el led", "apaga led", "apaga la luz led", "apaga la luz", "desactiva el led", "desactiva led"),
+    "ENCENDER_LED": ("enciende el led", "enciende led", "enciende la luz led", "enciende la luz", "prende el led", "prende led", "prende la luz", "activa el led", "activa led", "apaga el led", "apaga led", "apaga la luz led", "apaga la luz", "desactiva el led", "desactiva led", "led encendido", "led encendida", "led activado", "led activada", "led apagado", "led apagada", "led desactivado", "led desactivada", "luz encendida", "luz activada", "luz apagada", "luz desactivada"),
     "ACTIVAR_MODO": ("activa el modo", "activa modo", "desactiva el modo", "desactiva modo"),
 }
+
+
+def resolve_catalog_alias(transcript: str, catalog: list[str]) -> VoiceProposal | None:
+    """Resuelve frases claras sin esperar al proveedor; nunca devuelve más de un comando."""
+    phrase = "".join(char for char in unicodedata.normalize("NFD", transcript.casefold()) if not unicodedata.combining(char))
+    phrase = re.sub(r"\b(?:let\s+a\s+ti|ele\s+de|l\s*e\s*d)\b", "led", phrase)
+    phrase = re.sub(r"^(?:(?:oye|hey)\s+)?ali\b", "", phrase)
+    phrase = re.sub(r"[^\w\s]", " ", phrase)
+    phrase = re.sub(r"\s+", " ", phrase).strip()
+    matched = set()
+    for name, aliases in ALIASES.items():
+        if name not in catalog:
+            continue
+        for alias in aliases:
+            normalized_alias = "".join(char for char in unicodedata.normalize("NFD", alias.casefold()) if not unicodedata.combining(char))
+            if re.search(rf"(?<!\w){re.escape(normalized_alias)}(?!\w)", phrase):
+                matched.add(name)
+                break
+    if len(matched) != 1:
+        return None
+    command = matched.pop()
+    return VoiceProposal(valido=True, transcripcion=transcript, codigo=command, duracion_ms=500)
 
 
 def _instruction(catalog: list[str]) -> str:
@@ -58,6 +82,9 @@ async def interpret_audio(provider: str, audio: bytes, mime_type: str, filename:
 
 
 async def interpret_text(provider: str, transcript: str, catalog: list[str]) -> VoiceProposal:
+    direct = resolve_catalog_alias(transcript, catalog)
+    if direct is not None:
+        return direct
     if provider == "gemini":
         key = os.getenv("GEMINI_API_KEY")
         model = os.getenv("GEMINI_MODEL")

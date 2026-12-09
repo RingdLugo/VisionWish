@@ -35,6 +35,7 @@ requests_by_client: dict[str, deque[float]] = defaultdict(deque)
 
 def _normalize_phrase(value: str) -> str:
     plain = "".join(char for char in unicodedata.normalize("NFD", value.casefold()) if not unicodedata.combining(char))
+    plain = re.sub(r"\b(?:let\s+a\s+ti|ele\s+de|l\s*e\s*d)\b", "led", plain)
     return re.sub(r"\s+", " ", plain).strip()
 
 origins = [
@@ -192,7 +193,7 @@ def _validate_proposal(proposal: VoiceProposal, catalog: list[str], *, require_w
     if mentioned != {proposal.codigo}:
         raise HTTPException(status_code=422, detail="La transcripción no corresponde de forma clara al comando propuesto.")
     if proposal.codigo in {"ACTIVAR_SONIDO", "ENCENDER_LED", "ACTIVAR_MODO"}:
-        state_words = re.findall(r"\b(apaga|apagar|desactiva|desactivar|enciende|encender|prende|prender|activa|activar)\b", transcript)
+        state_words = re.findall(r"\b(apaga|apagar|apagado|apagada|desactiva|desactivar|desactivado|desactivada|enciende|encender|encendido|encendida|prende|prender|prendido|prendida|activa|activar|activado|activada)\b", transcript)
         if len(state_words) != 1:
             raise HTTPException(status_code=422, detail="La instrucción debe decir claramente si quieres activar o desactivar.")
     if not 500 <= proposal.duracion_ms <= 1000:
