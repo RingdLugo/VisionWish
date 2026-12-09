@@ -185,7 +185,7 @@ html.embed-mode button.btn-disabled {
   transform: none;
 }
 html.embed-mode .ai-service strong { text-overflow: clip; }
-html.embed-mode .log-panel ol { max-height: 22rem; overflow-y: auto; }
+html.embed-mode .log-panel ol { max-height: none; overflow: visible; }
 html.embed-mode #event-log:empty::after { font-size: .875rem; }
 html.embed-mode .catalog-panel { align-self: stretch; }
 
@@ -194,6 +194,8 @@ html.embed-mode .log-panel #event-log {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  max-height: none;
+  overflow: visible;
 }
 html.embed-mode .log-panel #event-log li { flex: 1 0 auto; }
 
@@ -203,5 +205,6 @@ html.embed-mode .log-panel #event-log li { flex: 1 0 auto; }
   html.embed-mode .voice-panel,
   html.embed-mode .proposal-panel,
   html.embed-mode .log-panel { min-height: 0; }
+  html.embed-mode .log-panel #event-log { max-height: none; overflow: visible; }
   html.embed-mode .log-panel #event-log li { flex: 0 0 auto; }
 }
