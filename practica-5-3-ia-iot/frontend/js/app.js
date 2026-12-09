@@ -2,7 +2,7 @@ import { CONFIG } from "../config.js";
 import { AudioManager } from "./audio-manager.js";
 import { AiClient } from "./ai-client.js?v=2";
 import { ApiClient } from "./api-client.js";
-import { VoiceCommandController } from "./command-controller.js?v=2";
+import { VoiceCommandController } from "./command-controller.js?v=3";
 import { ContinuousSpeechListener } from "./continuous-listener.js";
 import { WsClient } from "./ws-client.js";
 import { $, log, service } from "./ui.js";
@@ -76,7 +76,10 @@ function showProposal(proposal, latency = null, local = false) {
   $("#ai-latency").textContent = latency === null ? "Local" : `${latency} ms`;
   $("#proposal-status").textContent = local
     ? "Frase de texto reconocida localmente; al confirmar solo se simula, no se envía REST."
+    : proposal.source === "catalog-command"
+      ? "Orden clara validada contra el catálogo real; se enviará un comando individual."
     : "La IA solo propuso este movimiento. Revísalo y pulsa Confirmar y enviar.";
+  if (proposal.source === "catalog-command") $("#ai-latency").textContent = "Catálogo";
   updateSafety();
 }
 
@@ -346,8 +349,8 @@ const LOCAL_PHRASES = [
   [/\b(subir|sube|levanta)\s+(la\s+)?pala\b/i, "SUBIR_PALA"], [/\b(bajar|baja|desciende)\s+(la\s+)?(pala|cuchara|cuchar[oó]n|brazo)\b/i, "BAJAR_PALA"],
   [/\b(gira|girar|mueve|mover|desplaza)\s+(la\s+)?(pala|cabina|cuchara|brazo)\s+(hacia\s+)?(a\s+la\s+)?izquierda\b/i, "PALA_IZQUIERDA"], [/\b(gira|girar|mueve|mover|desplaza)\s+(la\s+)?(pala|cabina|cuchara|brazo)\s+(hacia\s+)?(a\s+la\s+)?derecha\b/i, "PALA_DERECHA"],
   [/\b(enciende|encender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(el\s+)?sonido\b/i, "ACTIVAR_SONIDO"],
-  [/\b(enciende|encender|prende|prender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(la\s+|el\s+)?(luz|led)(\s+led)?\b/i, "ENCENDER_LED"],
-  [/\b(led|luz)\s+(encendido|encendida|activado|activada|apagado|apagada|desactivado|desactivada)\b/i, "ENCENDER_LED"],
+  [/\b(enciende|encender|prende|prender|activa|activar|apaga|apagar|desactiva|desactivar)\s+(la\s+|el\s+)?(luz|led|foco|focos)(\s+led)?\b/i, "ENCENDER_LED"],
+  [/\b(luz|led|foco|focos)\s+(encendido|encendida|activado|activada|prendido|prendida|apagado|apagada|desactivado|desactivada)\b/i, "ENCENDER_LED"],
   [/\b(activa|activar|desactiva|desactivar)\s+(el\s+)?modo\b/i, "ACTIVAR_MODO"],
 ];
 
@@ -390,6 +393,14 @@ function simulateContinuousPhrase(transcript, action) {
   log(`Escucha continua local: ${code}; no se llamó a IA, REST ni WSS.`, "local");
 }
 
+function resolveCatalogPhrase(action) {
+  const matches = LOCAL_PHRASES.filter(([pattern]) => pattern.test(action));
+  if (matches.length !== 1) return { ambiguous: matches.length > 1 };
+  const expectedName = matches[0][1];
+  const command = commands.find((item) => normalizeSpeech(item.nombre).replace(/\s+/g, "_") === expectedName.toLowerCase());
+  return command ? { command } : { missing: expectedName };
+}
+
 async function processContinuousPhrase(transcript, epoch) {
   if (!continuousActive || epoch !== continuousEpoch) return;
   const normalized = normalizeSpeech(transcript);
@@ -413,25 +424,37 @@ async function processContinuousPhrase(transcript, epoch) {
     $("#continuous-transcript").textContent = "Para enviar movimientos, inicia sesión, conecta WSS y habilita el envío antes de escuchar.";
     return;
   }
+  const direct = resolveCatalogPhrase(action);
+  if (direct.ambiguous) {
+    const message = "Escuché más de una acción; di una orden a la vez.";
+    $("#continuous-transcript").textContent = message; log(message, "local"); return;
+  }
+  if (direct.missing) {
+    const message = `${direct.missing} no está disponible en el catálogo activo; no envié nada.`;
+    $("#continuous-transcript").textContent = message; log(message, "error"); return;
+  }
   const request = new AbortController(); continuousAbort = request;
-  $("#continuous-transcript").textContent = `Interpretando: “${transcript}”…`;
-  service("ai", "checking", "Interpretando instrucción…");
+  $("#continuous-transcript").textContent = direct.command ? `Validando “${transcript}” contra el catálogo…` : `Interpretando: “${transcript}”…`;
+  if (!direct.command) service("ai", "checking", "Interpretando instrucción…");
   let sendingCommand = false;
   try {
-    const proposal = await ai.interpretText(transcript, $("#provider").value, api.token, vehicleId(), request.signal);
+    const proposal = direct.command
+      ? { valido: true, transcripcion: transcript, codigo: direct.command.nombre, duracion_ms: 500, latencyMs: 0, source: "catalog-command" }
+      : await ai.interpretText(transcript, $("#provider").value, api.token, vehicleId(), request.signal);
     if (!continuousActive || epoch !== continuousEpoch) return;
     if (!proposal.valido) {
       const activeNote = controller.motionActive ? "El último movimiento sigue activo." : "El envío permanece armado.";
       $("#continuous-transcript").textContent = `No se envió: ${proposal.transcripcion}. ${activeNote} Repite una orden clara o di “Ali, detener”.`;
       log(`La IA no encontró una orden válida: ${proposal.transcripcion}`, "ia"); return;
     }
-    const current = controller.setProposal(proposal, "continuous-voice");
+    const current = controller.setProposal(proposal, direct.command ? "catalog-command" : "continuous-voice");
     const command = commands.find((item) => Number(item.id_comando) === current.commandId);
     if (!command) throw new Error("El comando ya no aparece en el catálogo activo.");
-    showProposal({ ...current, commandName: `${command.nombre} · código ${command.codigo}` }, proposal.latencyMs);
+    showProposal({ ...current, commandName: `${command.nombre} · código ${command.codigo}` }, direct.command ? null : proposal.latencyMs);
     $("#continuous-transcript").textContent = `Orden reconocida: ${command.nombre}. Enviando por REST…`;
     sendingCommand = true;
     await controller.confirm({ localMode: false, outputState: outputStateFor(current) });
+    if (direct.command) log(`Orden directa del catálogo: ${command.nombre}; se omitió la llamada a IA.`, "api");
     if (continuousActive && epoch === continuousEpoch) $("#continuous-transcript").textContent = `${command.nombre} sigue activo hasta la siguiente orden. Di “Ali, detener” o pulsa DETENER para parar.`;
   } catch (error) {
     if (epoch !== continuousEpoch || error.name === "AbortError") return;

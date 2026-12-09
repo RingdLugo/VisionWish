@@ -27,7 +27,7 @@ html.embed-mode .intro h1 { font-size: 1.2rem; }
 html.embed-mode .intro p { display: none; }
 html.embed-mode .work-grid {
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr);
+  grid-template-columns: minmax(0, .88fr) minmax(0, 1.28fr) minmax(0, .84fr);
   gap: .5rem;
 }
 html.embed-mode .panel {
@@ -80,7 +80,7 @@ html.embed-mode .proposal-values strong { font-size: .74rem; }
 html.embed-mode .proposal-card pre { max-height: 2rem; overflow: auto; margin-top: .25rem; font-size: .68rem; }
 html.embed-mode .telemetry { gap: .25rem; }
 html.embed-mode .telemetry > div { padding: .32rem; font-size: .64rem; }
-html.embed-mode .log-panel ol { min-height: 0; max-height: none; overflow: auto; }
+html.embed-mode .log-panel ol { min-height: 0; max-height: none; overflow: auto; flex: 1 1 auto; }
 html.embed-mode .log-panel li { grid-template-columns: 3.4rem 1fr; gap: .35rem; padding: .38rem 0; font-size: .68rem; }
 html.embed-mode #event-log:empty::after { content: "Aquí aparecerán las propuestas, respuestas REST y eventos WSS."; display: block; padding: .5rem 0; color: var(--muted); font-size: .75rem; line-height: 1.4; }
 html.embed-mode .catalog-panel { gap: .3rem; padding: .45rem .6rem; }
@@ -189,9 +189,19 @@ html.embed-mode .log-panel ol { max-height: 22rem; overflow-y: auto; }
 html.embed-mode #event-log:empty::after { font-size: .875rem; }
 html.embed-mode .catalog-panel { align-self: stretch; }
 
+/* Da más espacio a la interpretación y aprovecha el alto del registro sin huecos. */
+html.embed-mode .log-panel #event-log {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+html.embed-mode .log-panel #event-log li { flex: 1 0 auto; }
+
 @media (max-width: 900px) {
   html.embed-mode .shell { min-height: 0; }
+  html.embed-mode .work-grid { grid-template-columns: minmax(0, 1fr); }
   html.embed-mode .voice-panel,
   html.embed-mode .proposal-panel,
   html.embed-mode .log-panel { min-height: 0; }
+  html.embed-mode .log-panel #event-log li { flex: 0 0 auto; }
 }
