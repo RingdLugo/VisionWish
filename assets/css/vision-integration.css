@@ -72,8 +72,7 @@
 }
 
 /* En teléfonos, la navegación pasa a un desplegable; tabletas y computadora conservan su menú normal. */
-@media (max-width: 500px) and (pointer: coarse),
-       (max-height: 500px) and (max-width: 950px) and (pointer: coarse) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 950px) {
   .topbar { position: sticky !important; top: 0; z-index: 1450; }
   .mobile-menu-button {
     display: grid !important;
@@ -125,8 +124,78 @@
     font-size: .82rem !important;
     line-height: 1.2 !important;
     text-align: left;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  #control-navigation .sidebar-link .nav-label {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    word-break: keep-all;
   }
   #control-navigation .sidebar-link.is-current { border-color: #d9c5e9; background: linear-gradient(100deg, #fce6f2, #e8efff); }
   #control-navigation .sidebar-link .nav-icon { width: 28px; height: 28px; flex-basis: 28px; }
   #control-navigation .sidebar-link[hidden] { display: none !important; }
+
+  /* Mantiene los dos mandos y las acciones en filas completas y con texto legible. */
+  .page-shell .controller-console { height: auto !important; min-height: 0; grid-template-rows: auto auto; overflow: visible; }
+  .page-shell .controller-main {
+    height: auto !important;
+    min-height: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: auto auto auto !important;
+    grid-template-areas: "drive arm" "stop stop" "actions actions" !important;
+    gap: 8px !important;
+    overflow: visible !important;
+  }
+  .page-shell .stick-unit { min-width: 0; min-height: 0; height: auto; overflow: visible; }
+  .page-shell .aux-controls-unit {
+    display: grid !important;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 6px !important;
+    padding: 8px !important;
+  }
+  .page-shell .aux-controls-unit .stick-title { display: block !important; min-height: 0; text-align: left !important; font-size: .72rem !important; }
+  .page-shell .aux-controls-unit .console-function-grid {
+    display: grid !important;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: minmax(48px, auto) !important;
+    gap: 7px !important;
+  }
+  .page-shell .aux-controls-unit .command-button {
+    display: flex !important;
+    width: 100%;
+    min-width: 0 !important;
+    min-height: 48px !important;
+    height: auto !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 9px !important;
+    white-space: normal;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+  .page-shell .aux-controls-unit .command-name {
+    min-width: 0;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    font-size: clamp(.68rem, 2.6vw, .82rem) !important;
+    line-height: 1.15;
+    text-align: left;
+  }
+  .page-shell .aux-controls-unit .command-meta { font-size: .58rem !important; }
+
+  /* El gemelo conserva su botón flotante, con un visor que no cubre media pantalla. */
+  .twin-panel { width: min(214px, calc(100vw - 20px)); padding: 7px; gap: 5px; }
+  .twin-panel.is-collapsed { width: min(214px, calc(100vw - 20px)) !important; }
+  .twin-stage { height: clamp(112px, 17vh, 150px); }
 }

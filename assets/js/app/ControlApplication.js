@@ -1124,6 +1124,14 @@ export class ControlApplication {
       const showTwin = ["control", "vision", "demo"].includes(view);
       if (showTwin) void this.initializeTwin();
       const twinPanel = this.$("#twin-panel");
+      if (showDemo && window.matchMedia("(max-width: 700px)").matches && twinPanel?.classList.contains("is-collapsed")) {
+        twinPanel.classList.remove("is-collapsed");
+        this.$("#twin-content")?.setAttribute("aria-hidden", "false");
+        const collapseButton = this.$("#twin-collapse");
+        collapseButton?.setAttribute("aria-expanded", "true");
+        collapseButton?.setAttribute("aria-label", "Minimizar gemelo 3D");
+        if (collapseButton) collapseButton.textContent = "−";
+      }
       if (twinPanel) twinPanel.hidden = !(showTwin && hasSession && !isAdmin);
       if (twinPanel && !twinPanel.hidden) requestAnimationFrame(() => this.clampTwinPosition?.());
       document.body.classList.remove("twin-control-active");
@@ -1210,6 +1218,15 @@ export class ControlApplication {
         initialView = savedView === "monitoring" ? "control" : savedView === "vision" ? "sensors" : savedView;
       }
     } catch { /* usa Control como vista inicial */ }
+    if (window.matchMedia("(max-width: 700px)").matches) {
+      const twinPanel = this.$("#twin-panel");
+      const collapseButton = this.$("#twin-collapse");
+      twinPanel?.classList.add("is-collapsed");
+      this.$("#twin-content")?.setAttribute("aria-hidden", "true");
+      collapseButton?.setAttribute("aria-expanded", "false");
+      collapseButton?.setAttribute("aria-label", "Expandir gemelo 3D");
+      if (collapseButton) collapseButton.textContent = "+";
+    }
     setActiveView(initialView);
 
     this.$("#demo-quick").addEventListener("click", () => setActiveView("demo"));
