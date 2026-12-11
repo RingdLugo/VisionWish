@@ -114,6 +114,26 @@ window.addEventListener("message", async (event) => {
   };
 
   if (!contextChanged && embeddedContextActive === nextActive && !twinModeChanged) {
+    // El estado del panel puede seguir igual aunque WSS haya terminado de
+    // cerrarse tras un fallo inicial. No omitir la reconexión por tener el
+    // mismo token y el mismo vehículo.
+    if (nextActive && token && validVehicle) {
+      try {
+        if (!vehicle || !commands.length) {
+          await loadVehicleAndCommands();
+          if (revision !== embeddedContextRevision) return;
+        }
+        const socketIsOpeningOrOpen = ws.vehicleId === nextVehicleId
+          && ws.socket && ws.socket.readyState <= WebSocket.OPEN;
+        if (!socketIsOpeningOrOpen) {
+          ws.connect(nextVehicleId, token);
+          log(`Restableciendo WSS para el vehículo ${nextVehicleId}.`, "wss");
+        }
+      } catch (error) {
+        if (revision !== embeddedContextRevision) return;
+        log(`No se pudo preparar la conexión WSS para Gestos: ${error.message}`, "error");
+      }
+    }
     selectRequestedPanel();
     return;
   }

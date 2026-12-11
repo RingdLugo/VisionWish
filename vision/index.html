@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="./css/styles.css?v=28" />
     <link rel="stylesheet" href="./css/embedded-control.css?v=2" />
     <script>if (new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("embed-mode");</script>
-    <script type="module" src="./js/app.js?v=56"></script>
+    <script type="module" src="./js/app.js?v=57"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -99,7 +99,7 @@
             <p id="calibration-status" class="calibration-status" data-state="pending" role="status" aria-live="polite"><span aria-hidden="true"></span>Calibración pendiente · inicia sensores, sostén el teléfono neutro y pulsa “Calibrar postura neutra”.</p>
             <div class="safety-checks">
               <label class="check-row"><input id="local-mode" type="checkbox" checked /><span><strong>Modo local</strong><small>Lee sensores o gestos sin enviar órdenes REST.</small></span></label>
-              <label class="check-row"><input id="physical-ready" type="checkbox" /><span><strong>Confirmo que el carrito está listo y despejado</strong><small>La API no detecta los motores; verifica que el carrito esté encendido y libre antes de armar.</small></span></label>
+              <label class="check-row"><input id="physical-ready" type="checkbox" /><span><strong>Confirmo que el carrito está listo y despejado</strong><small>Verifica que esté encendido, libre y listo para moverse.</small></span></label>
             </div>
             <div class="arm-actions">
               <button id="arm-button" class="button button-arm" type="button" disabled>Inicia sesión para enviar</button>
