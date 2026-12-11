@@ -1433,3 +1433,44 @@ body.demo-page-active {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* En DEMOs desplaza el documento completo; evita que un contenedor interno corte el editor. */
+html.demo-page-active,
+body.demo-page-active {
+  height: auto !important;
+  min-height: 100dvh !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: pan-y !important;
+  scrollbar-width: auto !important;
+}
+.page-shell.demo-page-active {
+  height: auto !important;
+  min-height: 100dvh !important;
+  max-height: none !important;
+  grid-template-rows: auto auto auto !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .app-main,
+.page-shell.demo-page-active .workspace-grid,
+.page-shell.demo-page-active .workspace-content {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .app-main,
+.page-shell.demo-page-active .workspace-grid { grid-template-rows: auto auto !important; }
+.page-shell.demo-page-active .workspace-content {
+  display: block !important;
+  touch-action: auto !important;
+  scrollbar-width: auto !important;
+}
+html.demo-page-active::-webkit-scrollbar,
+body.demo-page-active::-webkit-scrollbar { display: block !important; width: 10px !important; }
+html.demo-page-active::-webkit-scrollbar-thumb,
+body.demo-page-active::-webkit-scrollbar-thumb { border: 2px solid #f1eaf7; border-radius: 10px; background: #aa83c5; }
+html.demo-page-active::-webkit-scrollbar-track,
+body.demo-page-active::-webkit-scrollbar-track { background: #f1eaf7; }
