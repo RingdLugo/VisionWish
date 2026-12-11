@@ -151,7 +151,7 @@ export class ControlApplication {
     this.twinInitialized = true;
     this.twinPromise = (async () => {
       try {
-        const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261211-4");
+        const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261211-5");
         this.twin = await createExcavatorTwin(canvas, null);
         this.twin.setOutput("led", this.outputStates.led);
         this.twin.setOutput("sound", this.outputStates.sound);
@@ -1236,6 +1236,20 @@ export class ControlApplication {
       this.menuToggle.setAttribute("aria-expanded", String(open));
       this.menuToggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
       this.controlNavigation.dataset.open = String(open);
+    });
+    const closePhoneMenu = () => {
+      this.menuToggle.setAttribute("aria-expanded", "false");
+      this.menuToggle.setAttribute("aria-label", "Abrir menú");
+      this.controlNavigation.dataset.open = "false";
+    };
+    document.addEventListener("click", (event) => {
+      if (this.menuToggle.getAttribute("aria-expanded") !== "true") return;
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest("#menu-toggle, #control-navigation")) return;
+      closePhoneMenu();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.menuToggle.getAttribute("aria-expanded") === "true") closePhoneMenu();
     });
     const menuLogout = this.$("#menu-logout");
     menuLogout.hidden = !(this.api.hasAccountSession() || this.api.hasGuestSession());

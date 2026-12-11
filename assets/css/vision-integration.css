@@ -70,3 +70,63 @@
   .page-shell .control-sidebar .sidebar-link { min-height: 38px; font-size: clamp(.7rem, 3vw, .9rem); }
   #vision-app-frame { height: 50rem; }
 }
+
+/* En teléfonos, la navegación pasa a un desplegable; tabletas y computadora conservan su menú normal. */
+@media (max-width: 500px) and (pointer: coarse),
+       (max-height: 500px) and (max-width: 950px) and (pointer: coarse) {
+  .topbar { position: sticky !important; top: 0; z-index: 1450; }
+  .mobile-menu-button {
+    display: grid !important;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    place-items: center;
+    border: 1px solid #ffffff70;
+    border-radius: 12px;
+    background: #ffffff24;
+    color: #fff;
+    font-size: 1.15rem;
+  }
+  #control-navigation.control-sidebar {
+    position: fixed !important;
+    z-index: 1400;
+    inset: calc(env(safe-area-inset-top) + 66px) 10px auto !important;
+    display: none !important;
+    width: auto !important;
+    max-width: 480px;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 78px);
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-rows: minmax(44px, auto) !important;
+    gap: 6px;
+    margin-inline: auto;
+    padding: 9px;
+    overflow-y: auto !important;
+    border: 1px solid #e5d7ed;
+    border-radius: 16px;
+    background: linear-gradient(150deg, #fffaff, #f4f1ff 65%, #eef7ff);
+    box-shadow: 0 14px 38px #30234838;
+  }
+  #control-navigation.control-sidebar[data-open="true"] { display: grid !important; }
+  #control-navigation .sidebar-link,
+  .page-shell.admin-session #control-navigation .sidebar-link {
+    display: flex !important;
+    width: 100%;
+    min-width: 0 !important;
+    min-height: 46px !important;
+    align-items: center;
+    justify-content: flex-start;
+    flex-direction: row !important;
+    gap: 10px;
+    padding: 7px 11px !important;
+    border: 1px solid #eadcf0;
+    border-radius: 11px;
+    background: #fff;
+    color: #514364;
+    font-size: .82rem !important;
+    line-height: 1.2 !important;
+    text-align: left;
+  }
+  #control-navigation .sidebar-link.is-current { border-color: #d9c5e9; background: linear-gradient(100deg, #fce6f2, #e8efff); }
+  #control-navigation .sidebar-link .nav-icon { width: 28px; height: 28px; flex-basis: 28px; }
+  #control-navigation .sidebar-link[hidden] { display: none !important; }
+}

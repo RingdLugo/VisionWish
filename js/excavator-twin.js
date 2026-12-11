@@ -1,7 +1,7 @@
 const THREE_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 const ORBIT_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
 const ROUNDED_BOX_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { EXCAVATOR_CALIBRATION, TwinMotion } from "../assets/js/twin-motion.js?v=20261211-6";
+import { EXCAVATOR_CALIBRATION, TwinMotion } from "../assets/js/twin-motion.js?v=20261211-8";
 
 /** Modelo proporcional de la excavadora de juguete fotografiada. Sin telemetría ni escala medida. */
 export async function createExcavatorTwin(canvas, caption) {
@@ -58,7 +58,8 @@ export async function createExcavatorTwin(canvas, caption) {
   const beam = (parent, start, end, width, depth, mat) => {
     const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end);
     const delta = b.clone().sub(a);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, delta.length(), depth), mat);
+    const bevel = Math.min(width, delta.length(), depth) * 0.1;
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(width, delta.length(), depth, 3, bevel), mat);
     mesh.position.copy(a.add(b).multiplyScalar(0.5)); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
     mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };

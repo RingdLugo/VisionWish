@@ -12,15 +12,17 @@ export const EXCAVATOR_CALIBRATION = Object.freeze({
   measured: false,
 });
 
-const JOINT_SPEED = Object.freeze({ boom: 0.72, stick: 0.58, bucket: 0.62, platform: 0.62 });
+const JOINT_SPEED = Object.freeze({ boom: 0.8, stick: 0.68, bucket: 0.6, platform: 0.62 });
 const MOTIONS = {
   AVANZAR: [1, 1, 0, 0, 0, 0], ADELANTE: [1, 1, 0, 0, 0, 0],
   RETROCEDER: [-1, -1, 0, 0, 0, 0], ATRAS: [-1, -1, 0, 0, 0, 0],
   // Los comandos laterales giran la torreta y el brazo juntos; las orugas quedan quietas.
   GIRARIZQUIERDA: [0, 0, 0, 0, 0, 1], IZQUIERDA: [0, 0, 0, 0, 0, 1],
   GIRARDERECHA: [0, 0, 0, 0, 0, -1], DERECHA: [0, 0, 0, 0, 0, -1],
-  SUBIRPALA: [0, 0, 1, 0.58, -0.45, 0],
-  BAJARPALA: [0, 0, -1, -0.58, 0.45, 0],
+  // La pluma y el codo se coordinan: al subir, la articulación se abre gradualmente;
+  // al bajar, el brazo se recoge y el cucharón acompaña el descenso.
+  SUBIRPALA: [0, 0, 1, -0.4, -0.5, 0],
+  BAJARPALA: [0, 0, -1, 0.4, 0.5, 0],
   PALAIZQUIERDA: [0, 0, 0, 0, 0, 1], PALADERECHA: [0, 0, 0, 0, 0, -1],
 };
 
@@ -63,7 +65,7 @@ export class TwinMotion {
     p.x = clamp(p.x, -0.18, 0.18); p.z = clamp(p.z, -0.18, 0.18);
     p.trackLeft = leftSpeed; p.trackRight = rightSpeed;
     p.boom = clamp(p.boom + boom * JOINT_SPEED.boom * dt, -0.75, 0.35);
-    p.stick = clamp(p.stick + stick * JOINT_SPEED.stick * dt, -0.55, 0.78);
+    p.stick = clamp(p.stick + stick * JOINT_SPEED.stick * dt, -0.05, 0.78);
     p.bucket = clamp(p.bucket + bucket * JOINT_SPEED.bucket * dt, -0.65, 0.6);
     p.turretYaw = clamp(p.turretYaw + platform * JOINT_SPEED.platform * dt, -Math.PI, Math.PI);
     return p;
