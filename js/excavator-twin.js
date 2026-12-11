@@ -1,6 +1,6 @@
 const THREE_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 const ORBIT_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
-import { EXCAVATOR_CALIBRATION, TwinMotion } from "../assets/js/twin-motion.js?v=20261211-3";
+import { EXCAVATOR_CALIBRATION, TwinMotion } from "../assets/js/twin-motion.js?v=20261211-4";
 
 /** Modelo proporcional de la excavadora de juguete fotografiada. Sin telemetría ni escala medida. */
 export async function createExcavatorTwin(canvas, caption) {

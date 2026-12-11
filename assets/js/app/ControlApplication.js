@@ -151,7 +151,7 @@ export class ControlApplication {
     this.twinInitialized = true;
     this.twinPromise = (async () => {
       try {
-        const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261211-2");
+        const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261211-3");
         this.twin = await createExcavatorTwin(canvas, null);
         this.twin.setOutput("led", this.outputStates.led);
         this.twin.setOutput("sound", this.outputStates.sound);
