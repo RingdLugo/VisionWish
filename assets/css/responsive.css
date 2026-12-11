@@ -1353,3 +1353,83 @@ body.demo-page-active {
 .page-shell.demo-page-active .workspace-content::-webkit-scrollbar { width: 10px; }
 .page-shell.demo-page-active .workspace-content::-webkit-scrollbar-thumb { border: 2px solid #f1eaf7; border-radius: 10px; background: #aa83c5; }
 .page-shell.demo-page-active .workspace-content::-webkit-scrollbar-track { background: #f1eaf7; }
+
+/* Una sola pestaña visible a la vez; [hidden] debe prevalecer sobre las reglas del grid. */
+.page-shell.demo-page-active #demo-view [hidden] { display: none !important; }
+.page-shell.demo-page-active #buyer-demo-tools:not([hidden]) { display: block !important; }
+.page-shell.demo-page-active #demo-run-panel:not([hidden]),
+.page-shell.demo-page-active #demo-create-panel:not([hidden]),
+.page-shell.demo-page-active #demo-editor-panel:not([hidden]) {
+  display: grid !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  grid-template-rows: auto !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .demo-editor-panel:not([hidden]) .buyer-demo-editor {
+  display: grid !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  grid-template-columns: minmax(260px, .8fr) minmax(0, 1.2fr) !important;
+  grid-template-rows: auto !important;
+  align-items: start !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .demo-editor-panel .demo-editor-form-pane {
+  display: grid !important;
+  height: auto !important;
+  min-height: 0 !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto !important;
+  gap: 10px !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .demo-editor-panel .buyer-demo-meta,
+.page-shell.demo-page-active .demo-editor-panel #buyer-demo-step-form {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-content: start !important;
+  gap: 8px !important;
+}
+.page-shell.demo-page-active .demo-editor-panel #buyer-demo-step-form > .admin-field:first-child,
+.page-shell.demo-page-active .demo-editor-panel #buyer-demo-step-form > button { grid-column: 1 / -1 !important; }
+.page-shell.demo-page-active .demo-editor-panel .demo-editor-steps-pane {
+  display: grid !important;
+  height: auto !important;
+  min-height: 0 !important;
+  grid-template-rows: auto auto !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .demo-editor-panel .buyer-demo-draft {
+  display: grid !important;
+  height: auto !important;
+  max-height: none !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-auto-rows: minmax(48px, auto) !important;
+  align-content: start !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .demo-editor-panel .buyer-demo-draft li {
+  min-height: 48px !important;
+  height: auto !important;
+  grid-template-columns: minmax(0, 1fr) auto auto auto !important;
+  gap: 6px !important;
+  padding: 6px !important;
+}
+.page-shell.demo-page-active .demo-editor-panel .buyer-demo-step-label,
+.page-shell.demo-page-active .demo-editor-panel .buyer-demo-step-copy small {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+.page-shell.demo-page-active #buyer-demo-editor-status { margin: 0 !important; }
+@media (max-width: 850px) {
+  .page-shell.demo-page-active .demo-editor-panel:not([hidden]) .buyer-demo-editor {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

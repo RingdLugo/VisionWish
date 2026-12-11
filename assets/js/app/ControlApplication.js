@@ -935,6 +935,8 @@ export class ControlApplication {
     if (tools) tools.hidden = name === "run" || !this.canDesignDemos;
     this.$("#demo-create-panel").hidden = name !== "create";
     this.$("#demo-editor-panel").hidden = name !== "edit";
+    const scrollArea = this.$(".workspace-content");
+    if (scrollArea) scrollArea.scrollTop = 0;
   }
 
   installDemoTabs() {
@@ -1003,6 +1005,10 @@ export class ControlApplication {
       adminView.hidden = !showAdmin;
       visionView.hidden = !showVision;
       this.currentView = view;
+      if (showDemo && previousView !== view) {
+        const scrollArea = this.$(".workspace-content");
+        if (scrollArea) scrollArea.scrollTop = 0;
+      }
       this.controlNavigation.querySelectorAll("[data-view-target]").forEach((button) => {
         const activeTarget = ["demo", "control"].includes(view) ? "control"
           : view === "vision" ? this.currentVisionPanel : view;
@@ -1140,8 +1146,10 @@ export class ControlApplication {
   }
 
   setBuyerDemoStatus(message, state = "") {
-    const status = this.$("#buyer-demo-status");
-    if (status) { status.textContent = message; status.dataset.state = state; }
+    for (const selector of ["#buyer-demo-status", "#buyer-demo-editor-status"]) {
+      const status = this.$(selector);
+      if (status) { status.textContent = message; status.dataset.state = state; }
+    }
   }
 
   loadBuyerDemoDraft(demoId, steps) {
@@ -1149,18 +1157,22 @@ export class ControlApplication {
     const demo = this.demosCatalog.find((item) => Number(item.id_demo ?? item.id) === Number(demoId));
     const editor = this.$(".buyer-demo-editor");
     if (!tools || !this.canDesignDemos || !editor) return;
-    editor.hidden = !demo?.editable;
-    if (!demo?.editable) {
-      this.setBuyerDemoStatus(demo ? "Esta DEMO es de solo ejecución. Crea una propia para editar sus pasos." : "Selecciona una DEMO propia para editarla.");
-      return;
-    }
+    const editable = Boolean(demo?.editable);
+    editor.hidden = false;
+    this.$("#buyer-editor-name").disabled = !editable;
+    this.$("#buyer-editor-description").disabled = !editable;
+    this.$("#buyer-demo-step-form")?.querySelectorAll("input, select, button").forEach((control) => { control.disabled = !editable; });
     this.demoDraft = (steps || []).map((step) => ({
       id_comando: Number(step.id_comando ?? step.comando_id),
       duracion_ms: Number(step.duracion_ms ?? 1000), pausa_ms: Number(step.pausa_ms ?? 0),
     }));
-    this.$("#buyer-editor-name").value = demo.nombre || "";
-    this.$("#buyer-editor-description").value = demo.descripcion || "";
+    this.$("#buyer-editor-name").value = demo?.nombre || "";
+    this.$("#buyer-editor-description").value = demo?.descripcion || "";
     this.renderBuyerDemoDraft();
+    this.setBuyerDemoStatus(editable
+      ? "Edita los pasos y guarda los cambios para actualizar esta DEMO."
+      : demo ? "Esta DEMO es de solo ejecución. Crea una DEMO propia para editar sus pasos."
+        : "Selecciona una DEMO propia o crea una nueva para editar sus pasos.", editable ? "success" : "");
   }
 
   renderBuyerDemoDraft() {
@@ -1182,7 +1194,8 @@ export class ControlApplication {
       for (const [action, text, accessibleName] of [["up", "↑", "Subir paso"], ["down", "↓", "Bajar paso"], ["remove", "×", "Quitar paso"]]) {
         const button = document.createElement("button"); button.type = "button"; button.textContent = text;
         button.className = `buyer-demo-step-action is-${action}`; button.setAttribute("aria-label", `${accessibleName} ${index + 1}`); button.title = accessibleName;
-        button.disabled = (action === "up" && index === 0) || (action === "down" && index === this.demoDraft.length - 1);
+        const selectedDemo = this.demosCatalog.find((item) => Number(item.id_demo ?? item.id) === Number(this.demoSelect.value));
+        button.disabled = !selectedDemo?.editable || (action === "up" && index === 0) || (action === "down" && index === this.demoDraft.length - 1);
         button.addEventListener("click", () => {
           if (action === "remove") this.demoDraft.splice(index, 1);
           else { const target = action === "up" ? index - 1 : index + 1; [this.demoDraft[index], this.demoDraft[target]] = [this.demoDraft[target], this.demoDraft[index]]; }
@@ -1193,7 +1206,8 @@ export class ControlApplication {
       list.append(row);
     });
     this.$("#buyer-demo-total").textContent = `Duración total: ${(total / 1000).toFixed(1)} s · ${this.demoDraft.length}/20 pasos · máximo 60 s`;
-    this.$("#buyer-demo-save").disabled = total > 60_000 || this.demoDraft.length === 0;
+    const selectedDemo = this.demosCatalog.find((item) => Number(item.id_demo ?? item.id) === Number(this.demoSelect.value));
+    this.$("#buyer-demo-save").disabled = !selectedDemo?.editable || total > 60_000 || this.demoDraft.length === 0;
   }
 
   addBuyerDemoDraftStep(form) {
