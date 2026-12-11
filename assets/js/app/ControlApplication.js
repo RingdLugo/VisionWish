@@ -158,8 +158,10 @@ export class ControlApplication {
     const canvas = this.$("#twin-canvas");
     if (!canvas) return;
     try {
-      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-2");
+      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-3");
       this.twin = await createExcavatorTwin(canvas, this.$("#twin-caption"));
+      this.twin.setOutput("led", this.outputStates.led);
+      this.twin.setOutput("sound", this.outputStates.sound);
       this.$("#twin-loading").hidden = true;
       this.renderTwinControls(); this.setTwinMode(this.twinMode);
     } catch (error) {
@@ -496,6 +498,7 @@ export class ControlApplication {
     this.outputStates[key] = Boolean(enabled);
     this.saveOutputStates();
     this.view.setOutputState(command, enabled);
+    this.twin?.setOutput(key, enabled);
   }
 
   queueCommand(command) {
@@ -505,6 +508,8 @@ export class ControlApplication {
     }
     const stop = command === MovementCatalog.findStop(this.commands);
     if (this.twinMode === "demo") {
+      const outputKey = MovementCatalog.outputKey(command);
+      if (outputKey) this.twin?.setOutput(outputKey, !this.outputStates[outputKey]);
       this.twin?.command(command.nombre);
       this.showAction(`${this.commandName(command)} · solo gemelo DEMO; no se envió REST ni WSS.`, "received");
       return;

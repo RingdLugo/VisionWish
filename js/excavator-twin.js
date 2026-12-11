@@ -1,6 +1,6 @@
 const THREE_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 const ORBIT_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
-import { TwinMotion } from "../assets/js/twin-motion.js?v=20261210-2";
+import { TwinMotion } from "../assets/js/twin-motion.js?v=20261210-3";
 
 /** Modelo proporcional de la excavadora de juguete fotografiada. Sin telemetría ni escala medida. */
 export async function createExcavatorTwin(canvas, caption) {
@@ -34,6 +34,7 @@ export async function createExcavatorTwin(canvas, caption) {
   const yellowLight = material("#f6c14f", 0.48);
   const cream = material("#e9dfbd", 0.55);
   const glass = new THREE.MeshStandardMaterial({ color: "#263a47", roughness: 0.22, metalness: 0.18, transparent: true, opacity: 0.9 });
+  const lampMaterial = new THREE.MeshStandardMaterial({ color: "#fff0a6", emissive: "#ffd33d", emissiveIntensity: 0, roughness: 0.3 });
   const dark = material("#24272a", 0.78);
   const rubber = material("#202124", 0.92);
   const steel = material("#767c80", 0.42, 0.62);
@@ -118,6 +119,10 @@ export async function createExcavatorTwin(canvas, caption) {
     box(cab, [0.026, 0.77, 0.045], [x, 0.53, -0.51], dark, false);
   for (const y of [0.2, 0.82]) box(cab, [0.62, 0.035, 0.045], [0, y, -0.51], dark, false);
   box(cab, [0.028, 0.22, 0.035], [0.39, 0.29, 0.03], dark, false);
+  for (const x of [-0.28, 0.28]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), lampMaterial);
+    lamp.position.set(x, 0.16, -0.49); lamp.castShadow = true; cab.add(lamp);
+  }
   // Calcomanía sencilla para conservar la silueta y el número visible del carrito.
   const labelCanvas = document.createElement("canvas"); labelCanvas.width = 512; labelCanvas.height = 160;
   const labelContext = labelCanvas.getContext("2d");
@@ -181,6 +186,7 @@ export async function createExcavatorTwin(canvas, caption) {
   ];
 
   const motion = new TwinMotion();
+  let ledOn = false;
   function resize() {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
     renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix();
@@ -217,10 +223,13 @@ export async function createExcavatorTwin(canvas, caption) {
     return accepted;
   }
   function mode(text) { if (caption) caption.textContent = text; }
+  function setOutput(name, enabled) {
+    if (name === "led") { ledOn = Boolean(enabled); lampMaterial.emissiveIntensity = ledOn ? 1.8 : 0; }
+  }
   function reset() {
     motion.stop(); motion.pose = { x: 0, z: 0, yaw: 0, boom: -0.13, stick: 0.22, bucket: -0.12, boomYaw: 0, trackLeft: 0, trackRight: 0 };
     camera.position.set(5.6, 4.2, 6.2); controls.target.set(0, 1.05, 0); controls.update();
   }
   function destroy() { destroyed = true; cancelAnimationFrame(animationFrame); observer.disconnect(); controls.dispose(); renderer.dispose(); }
-  return Object.freeze({ command, mode, reset, destroy });
+  return Object.freeze({ command, mode, reset, destroy, setOutput });
 }
