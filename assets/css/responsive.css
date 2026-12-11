@@ -1209,6 +1209,38 @@ pre, code, td, th, p, label, strong { overflow-wrap: anywhere; }
 }
 
 /* La vista de demos crece con su contenido: los pasos no se recortan al 100% de zoom. */
+.demo-page-active,
+body.demo-page-active {
+  height: auto !important;
+  min-height: 100dvh !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+}
+.page-shell.demo-page-active {
+  height: auto !important;
+  min-height: 100dvh !important;
+  max-height: none !important;
+  grid-template-rows: auto auto auto !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .app-main {
+  height: auto !important;
+  min-height: 0 !important;
+  grid-template-rows: auto auto !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .workspace-grid {
+  height: auto !important;
+  min-height: 0 !important;
+  grid-template-rows: auto auto !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .app-footer {
+  position: relative !important;
+  inset: auto !important;
+}
 .demo-page-active .workspace-content {
   height: auto !important;
   min-height: 0 !important;
