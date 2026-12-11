@@ -24,6 +24,7 @@ import {
 import { updateSensorVisualizer } from "./sensor-visualizer.js?v=3";
 import { WsClient } from "./ws-client.js?v=4";
 import { CommandController } from "./command-controller.js?v=5";
+import { createExcavatorTwin } from "./excavator-twin.js?v=1";
 import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=3";
 
 const api = new ApiClient();
@@ -63,6 +64,13 @@ let apiError = false;
 let wssError = false;
 let restSending = false;
 let healthReportsRds = false;
+let excavatorTwin = null;
+let lastTwinCommand = "";
+let joystickArmed = false;
+let joystickPending = false;
+let joystickQueue = Promise.resolve();
+let joystickHeldCommand = null;
+let previousLocalMode = true;
 const sensorAuxStates = { ACTIVAR_SONIDO: false, ENCENDER_LED: false };
 
 function sendVoiceMessage(message) {
@@ -93,6 +101,7 @@ window.addEventListener("message", (event) => {
     voiceDisarming = event.data.state === "disarming";
     voiceListening = event.data.state === "listening";
     if (voiceArmed && activeController().armed) void activeController().stop("Cambio a control por voz");
+    if (voiceArmed && joystickArmed) void stopJoystick("Cambio a control por voz");
     updateSafety(event.data.message ?? "");
   }
 });
@@ -167,6 +176,110 @@ const sensorController = new CommandController({
 });
 
 const activeController = () => (activeSource === "sensors" ? sensorController : cameraController);
+
+const joystickMovementNames = ["AVANZAR", "RETROCEDER", "GIRAR_IZQUIERDA", "GIRAR_DERECHA", "SUBIR_PALA", "BAJAR_PALA", "PALA_IZQUIERDA", "PALA_DERECHA"];
+const commandByName = (name) => commands.find((item) => String(item.nombre ?? "").trim().toUpperCase() === name);
+function animateTwin(name) {
+  lastTwinCommand = String(name ?? "").trim().toUpperCase();
+  excavatorTwin?.command(lastTwinCommand);
+}
+
+function updateJoystickUi(message = null) {
+  const arm = $("#joystick-arm"); const stop = $("#joystick-stop");
+  if (!arm || !stop) return;
+  arm.disabled = joystickPending;
+  arm.textContent = joystickArmed ? "Joystick habilitado" : "Habilitar joystick";
+  stop.disabled = !joystickArmed || joystickPending;
+  for (const button of document.querySelectorAll("[data-joystick-command]")) button.disabled = !joystickArmed || joystickPending;
+  $("#twin-mode").textContent = $("#local-mode").checked ? "DEMO · LOCAL" : "CONECTADO · WSS";
+  if (message) $("#joystick-status").textContent = message;
+}
+
+function joystickRealReady() {
+  return Boolean(api.token && vehicle && ws.isOpen && !$("#local-mode").checked && physicalConfirmed()
+    && commandByName("DETENER") && joystickMovementNames.every((name) => commandByName(name)));
+}
+
+async function armJoystick() {
+  if (joystickArmed) return;
+  if (voiceArmed || voiceDisarming) throw new Error("Desarma primero Voz IA para mantener una sola fuente de control.");
+  if (!$("#local-mode").checked && !joystickRealReady()) {
+    throw new Error("Para conectar el joystick: inicia sesión, conecta WSS, carga el catálogo y confirma hardware desconectado. En DEMO local no se envían órdenes.");
+  }
+  joystickPending = true; updateJoystickUi("Preparando el joystick y desarmando las otras fuentes…");
+  try {
+    if (sensorController.armed) await sensorController.stop("Cambio a joystick");
+    if (cameraController.armed) await cameraController.stop("Cambio a joystick");
+    joystickArmed = true;
+    updateJoystickUi($("#local-mode").checked
+      ? "Joystick DEMO activo · los mandos solo animan el gemelo 3D."
+      : "Joystick activo · cada movimiento usa REST y su confirmación llega por WSS.");
+    log(`Joystick ${$("#local-mode").checked ? "DEMO local" : "conectado"} habilitado.`, "safety");
+  } finally { joystickPending = false; updateJoystickUi(); }
+}
+
+function queueJoystickRequest(name) {
+  joystickQueue = joystickQueue.catch(() => {}).then(async () => {
+    if ($("#local-mode").checked) { animateTwin(name); return; }
+    const command = commandByName(name);
+    if (!command || !joystickRealReady()) throw new Error(`No se puede enviar ${name}: revisa sesión, WSS y catálogo.`);
+    const controller = new AbortController();
+    $("#requested-command").textContent = `${command.nombre} · código ${command.codigo}`;
+    $("#request-status").textContent = "Enviando…";
+    const result = await commandAdapter.send(command.id_comando, controller.signal);
+    $("#request-status").textContent = `HTTP ${result.status} · ${command.nombre}`;
+    log(`REST HTTP ${result.status} aceptado para ${command.nombre}; esperando evento WSS.`, "rest");
+  }).catch((error) => {
+    $("#joystick-status").textContent = error.message;
+    log(`Joystick: ${error.message}`, "error");
+  });
+  return joystickQueue;
+}
+
+async function stopJoystick(reason = "Joystick detenido", { sendStop = true, forceNetwork = false } = {}) {
+  const wasArmed = joystickArmed;
+  joystickArmed = false; joystickHeldCommand = null;
+  const networkStop = !$("#local-mode").checked || forceNetwork;
+  joystickPending = wasArmed && sendStop && networkStop;
+  updateJoystickUi(reason);
+  if (wasArmed && sendStop && networkStop && api.token && vehicle && ws.isOpen) {
+    const stop = commandByName("DETENER");
+    if (stop) {
+      joystickQueue = joystickQueue.catch(() => {}).then(async () => {
+        const result = await commandAdapter.send(stop.id_comando, new AbortController().signal);
+        $("#requested-command").textContent = `${stop.nombre} · código ${stop.codigo}`;
+        $("#request-status").textContent = `HTTP ${result.status} · DETENER`;
+        log(`REST HTTP ${result.status} aceptado para DETENER (${reason}); la ejecución física no queda confirmada.`, "stop");
+      }).catch((error) => log(`No se confirmó DETENER del joystick: ${error.message}`, "error"));
+      await joystickQueue;
+    }
+  } else if (wasArmed && !networkStop) animateTwin("DETENER");
+  joystickPending = false; updateJoystickUi(reason);
+  if (!$("#panel-voice").hidden) {
+    voiceSourceReady = !joystickArmed && !cameraController.armed && !sensorController.armed && !camera.active && !sensors.active && !tracker;
+    sendVoiceMessage({ type: "vision-voice-ready", ready: voiceSourceReady });
+  }
+}
+
+function handleJoystickPress(button) {
+  if (!joystickArmed || joystickPending) return;
+  const name = button.dataset.joystickCommand;
+  if (name === "DETENER") { void stopJoystick("DETENER pulsado"); return; }
+  if (joystickHeldCommand === name) return;
+  joystickHeldCommand = name;
+  animateTwin(name);
+  if (!$("#local-mode").checked) void queueJoystickRequest(name);
+  else $("#joystick-status").textContent = `${name} · DEMO local, sin envío a la API.`;
+}
+
+function releaseJoystick() {
+  if (!joystickHeldCommand) return;
+  joystickHeldCommand = null;
+  if (!joystickArmed) return;
+  animateTwin("DETENER");
+  if (!$("#local-mode").checked) void queueJoystickRequest("DETENER");
+  else $("#joystick-status").textContent = "DEMO local · listo para otra orden.";
+}
 
 function updateVerificationDisplay() {
   if (activeSource === "sensors") {
@@ -310,6 +423,7 @@ function updateSafety(message = null) {
   $("#arm-button").textContent = ctrl.armed ? "CONTROL ARMADO" : armBlockReason();
   $("#stop-button").disabled = !ctrl.armed;
   renderSensorExtraControls();
+  updateJoystickUi();
   if (message) $("#safety-status").textContent = message;
 }
 
@@ -598,6 +712,7 @@ async function loadVehicleAndCommands() {
 
 async function switchActiveSource(nextSource) {
   if (nextSource === activeSource) return;
+  if (joystickArmed) await stopJoystick("Cambio de fuente de control");
   if (activeSource === "camera") {
     await cameraController.stop("Cambio a fuente de sensores");
     if (camera.active || tracker) await stopCamera();
@@ -618,6 +733,7 @@ async function startSensors() {
   sensorsStarting = true;
   $("#sensors-start").disabled = true;
   try {
+    if (joystickArmed) await stopJoystick("Sensores toman el control");
     await switchActiveSource("sensors");
     await sensors.start();
     $("#sensors-stop").disabled = false;
@@ -654,6 +770,7 @@ async function stopSensors(reason = "Sensores detenidos") {
 async function startCamera() {
   if (cameraStarting || camera.active) return; cameraStarting = true; $("#camera-start").disabled = true;
   try {
+    if (joystickArmed) await stopJoystick("Cámara toma el control");
     await switchActiveSource("camera");
     service("camera", "checking", "Solicitando permiso…");
     await camera.start();
@@ -734,6 +851,11 @@ sensors.addEventListener("loss", (event) => {
 });
 
 bindTabs((panel) => {
+  if (panel !== "control" && joystickArmed) void stopJoystick("Cambio de sección · joystick desarmado");
+  if (panel === "control") {
+    if (cameraController.armed) void cameraController.stop("Cambio a joystick/gemelo");
+    if (sensorController.armed) void sensorController.stop("Cambio a joystick/gemelo");
+  }
   if (panel !== "voice") {
     voiceSourceReady = false;
     sendVoiceMessage({ type: "vision-voice-ready", ready: false });
@@ -752,7 +874,7 @@ bindTabs((panel) => {
       } catch (error) {
         log(`No se pudo detener por completo la otra fuente antes de usar Voz IA: ${error.message}`, "error");
       } finally {
-        const safeForVoice = !cameraController.armed && !sensorController.armed && !camera.active && !sensors.active && !tracker;
+        const safeForVoice = !joystickArmed && !cameraController.armed && !sensorController.armed && !camera.active && !sensors.active && !tracker;
         voiceSourceReady = safeForVoice;
         if (!$("#panel-voice").hidden) sendVoiceMessage({ type: "vision-voice-ready", ready: safeForVoice });
       }
@@ -790,16 +912,45 @@ $("#calibrate-button").addEventListener("click", () => {
 });
 
 $("#local-mode").addEventListener("change", () => {
-  if ($("#local-mode").checked) void activeController().stop("Modo local activado");
+  const wasLocal = previousLocalMode;
+  previousLocalMode = $("#local-mode").checked;
+  if ($("#local-mode").checked) {
+    void activeController().stop("Modo local activado");
+    if (joystickArmed && !joystickPending) void stopJoystick("Modo local activado", { forceNetwork: !wasLocal });
+  }
   updateSafety();
 });
 $("#physical-disconnected").addEventListener("change", () => {
   if (!physicalConfirmed()) void activeController().stop("Confirmación de hardware retirada");
+  if (!physicalConfirmed() && joystickArmed && !$("#local-mode").checked) void stopJoystick("Confirmación de hardware retirada");
   updateSafety();
 });
 
-$("#arm-button").addEventListener("click", () => {
+$("#joystick-arm").addEventListener("click", () => {
+  if (joystickArmed) { void stopJoystick("Joystick desarmado por el usuario"); return; }
+  void armJoystick().catch((error) => updateJoystickUi(error.message));
+});
+$("#joystick-stop").addEventListener("click", () => void stopJoystick("DETENER pulsado por el usuario"));
+for (const button of document.querySelectorAll("[data-joystick-command]")) {
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.setPointerCapture?.(event.pointerId);
+    handleJoystickPress(button);
+  });
+  button.addEventListener("pointerup", releaseJoystick);
+  button.addEventListener("pointercancel", releaseJoystick);
+  button.addEventListener("lostpointercapture", releaseJoystick);
+  button.addEventListener("keydown", (event) => {
+    if (event.repeat || !["Enter", " "].includes(event.key)) return;
+    event.preventDefault(); handleJoystickPress(button);
+  });
+  button.addEventListener("keyup", (event) => { if (["Enter", " "].includes(event.key)) releaseJoystick(); });
+}
+
+$("#arm-button").addEventListener("click", async () => {
   try {
+    if (joystickArmed) await stopJoystick("Cambio a control por sensores/cámara");
     if (activeSource === "sensors" && !motionEngine.calibration) throw new Error("Calibra la postura neutra del teléfono antes de habilitar.");
     if (activeSource === "camera" && !gestureEngine.calibration) throw new Error("Calibra el centro con ambas manos antes de habilitar.");
     const doneCount = activeSource === "sensors" ? verifiedMotions.size : verifiedCommandCount();
@@ -860,6 +1011,7 @@ $("#reload-catalog").addEventListener("click", async () => {
 });
 
 $("#vehicle-id").addEventListener("change", async () => {
+  await stopJoystick("Cambio de unidad");
   voiceSourceReady = false;
   sendVoiceMessage({ type: "vision-voice-ready", ready: false });
   sendVoiceMessage({ type: "vision-disarm-voice", reason: "Cambiaste la unidad de Visión." });
@@ -874,7 +1026,7 @@ $("#vehicle-id").addEventListener("change", async () => {
     try { await loadCommandCatalog(); } catch (error) { $("#api-command-status").textContent = error.message; $("#catalog-status").textContent = error.message; log(error.message, "error"); }
   }
   syncVoiceContext();
-  if (!$("#panel-voice").hidden && !cameraController.armed && !sensorController.armed && !camera.active && !sensors.active && !tracker) {
+  if (!$("#panel-voice").hidden && !joystickArmed && !cameraController.armed && !sensorController.armed && !camera.active && !sensors.active && !tracker) {
     voiceSourceReady = true; sendVoiceMessage({ type: "vision-voice-ready", ready: true });
   }
 });
@@ -922,6 +1074,7 @@ ws.addEventListener("state", (event) => {
   const intentionalClose = /Cambio de vehículo|Sesión cerrada|Página cerrada/.test(message);
   if ((state === "offline" || state === "error") && !suppressWsReconnect && !stopped && !intentionalClose) {
     wssError = true;
+    if (joystickArmed && !$("#local-mode").checked) void stopJoystick("WSS perdido · joystick desarmado");
     if (activeController().armed) void activeController().stop("WSS perdido · rearme manual requerido");
     const authRejected = /WSS cerrado \(1008\)/.test(message);
     if (authRejected) {
@@ -947,6 +1100,9 @@ ws.addEventListener("message", (event) => {
   $("#wss-payload").textContent = raw;
   const command = payload && typeof payload === "object"
     ? commands.find((item) => Number(item.id_comando) === Number(payload.comando_id)) : null;
+  if (command && ["movimiento_individual", "comando_ejecutado", "orden_ejecutada"].includes(String(type ?? "").toLowerCase())) {
+    animateTwin(command.nombre);
+  }
   const eventDetails = [type ?? (isJson ? "JSON" : "Mensaje")];
   if (command) eventDetails.push(command.nombre);
   else if (payload?.nombre) eventDetails.push(String(payload.nombre));
@@ -957,6 +1113,7 @@ ws.addEventListener("message", (event) => {
 });
 
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden && joystickArmed) void stopJoystick("Pestaña no visible · joystick desarmado");
   if (document.hidden && activeController().armed) {
     void activeController().stop("Pestaña no visible");
   }
@@ -967,10 +1124,20 @@ window.addEventListener("pagehide", () => {
   tracker?.close(); camera.stop(); sensors.destroy();
   ws.disconnect("Página cerrada");
   cameraController.destroy(); sensorController.destroy();
+  excavatorTwin?.destroy();
 });
 
 async function init() {
   $("#vehicle-id").value = String(CONFIG.defaultVehicleId);
+  void createExcavatorTwin($("#excavator-canvas"), $("#twin-caption")).then((twin) => {
+    excavatorTwin = twin;
+    if (lastTwinCommand) excavatorTwin.command(lastTwinCommand);
+    updateJoystickUi();
+  }).catch((error) => {
+    $("#twin-caption").textContent = `No se pudo cargar el render 3D: ${error.message}`;
+    $("#joystick-status").textContent = "Revisa la conexión para cargar el modelo 3D.";
+    log(`Modelo 3D no disponible: ${error.message}`, "error");
+  });
   service("wss", "offline", "Inicia sesión para conectar WSS");
 
   const motionSupport = checkMotionSupport();
@@ -1031,6 +1198,7 @@ async function init() {
 }
 
 function logoutAccount() {
+  void stopJoystick("Sesión cerrada");
   sendVoiceMessage({ type: "vision-disarm-voice", reason: "Sesión de Visión cerrada." });
   void cameraController.stop("Sesión cerrada");
   void sensorController.stop("Sesión cerrada");

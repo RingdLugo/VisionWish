@@ -4,22 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#151933" />
-    <meta name="description" content="Visión IoT: control por cámara, sensores del teléfono y voz con IA." />
-    <title>Visión IoT · Cámara, Sensores y Voz IA</title>
+    <meta name="description" content="Control IoT unificado con joystick, sensores del teléfono, visión por cámara y voz IA." />
+    <title>Visión IoT · Control unificado</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="./css/styles.css?v=24" />
-    <script type="module" src="./js/app.js?v=47"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=25" />
+    <script type="module" src="./js/app.js?v=48"></script>
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="./" aria-label="Visión y Sensores IoT, inicio">
           <span class="brand-mark" aria-hidden="true">V<span>·</span></span>
-          <span><strong>VISIÓN &amp; SENSORES IoT</strong><small>IMU + VISIÓN CV + VOZ IA · SIN HARDWARE</small></span>
+          <span><strong>VISIÓN &amp; SENSORES IoT</strong><small>JOYSTICK + IMU + VISIÓN CV + VOZ IA</small></span>
         </a>
         <div class="session-tools">
           <span id="account-label" class="account-label">Modo local</span>
@@ -40,7 +40,7 @@
       <nav class="view-tabs" role="tablist" aria-label="Secciones del laboratorio">
         <button class="view-tab is-active" id="tab-sensors" role="tab" aria-selected="true" aria-controls="panel-sensors" data-panel="sensors">Sensores</button>
         <button class="view-tab" id="tab-camera" role="tab" aria-selected="false" aria-controls="panel-camera" data-panel="camera" tabindex="-1">Cámara</button>
-        <button class="view-tab" id="tab-control" role="tab" aria-selected="false" aria-controls="panel-control" data-panel="control" tabindex="-1">Control</button>
+        <button class="view-tab" id="tab-control" role="tab" aria-selected="false" aria-controls="panel-control" data-panel="control" tabindex="-1">Control + Gemelo</button>
         <button class="view-tab" id="tab-mapping" role="tab" aria-selected="false" aria-controls="panel-mapping" data-panel="mapping" tabindex="-1">Mapa</button>
         <button class="view-tab" id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-panel="events" tabindex="-1">Eventos</button>
         <button class="view-tab" id="tab-voice" role="tab" aria-selected="false" aria-controls="panel-voice" data-panel="voice" tabindex="-1">Voz IA</button>
@@ -189,6 +189,36 @@
 
         <section class="app-panel control-panel" id="panel-control" role="tabpanel" aria-labelledby="tab-control" hidden>
           <div class="camera-controls">
+            <section class="excavator-twin-panel" aria-labelledby="twin-title">
+              <header class="twin-heading">
+                <div><span class="eyebrow">GEMELO DIGITAL · 5.4</span><h2 id="twin-title">Excavadora 970 TOP</h2></div>
+                <span id="twin-mode" class="state-chip">DEMO · LOCAL</span>
+              </header>
+              <div class="twin-stage"><canvas id="excavator-canvas" role="img" aria-label="Modelo 3D articulado de una excavadora amarilla con cabina crema y orugas negras"></canvas><span id="twin-caption">Espera órdenes · modelo proporcional, sin escala calibrada</span></div>
+              <div class="joystick-toolbar">
+                <button id="joystick-arm" class="button button-arm" type="button">Habilitar joystick</button>
+                <button id="joystick-stop" class="button button-stop" type="button" disabled>■ DETENER</button>
+                <span id="joystick-status" role="status" aria-live="polite">En DEMO los mandos solo animan el modelo.</span>
+              </div>
+              <div class="joystick-pads" aria-label="Mandos manuales de la excavadora">
+                <fieldset class="joystick-pad" aria-label="Joystick del carrito"><legend>Carrito</legend>
+                  <button type="button" data-joystick-command="AVANZAR" aria-label="Avanzar">▲</button>
+                  <button type="button" data-joystick-command="GIRAR_IZQUIERDA" aria-label="Girar a la izquierda">◀</button>
+                  <button type="button" data-joystick-command="DETENER" aria-label="Detener carrito">■</button>
+                  <button type="button" data-joystick-command="GIRAR_DERECHA" aria-label="Girar a la derecha">▶</button>
+                  <button type="button" data-joystick-command="RETROCEDER" aria-label="Retroceder">▼</button>
+                </fieldset>
+                <fieldset class="joystick-pad joystick-arm-pad" aria-label="Joystick del brazo"><legend>Brazo y cucharón</legend>
+                  <button type="button" data-joystick-command="SUBIR_PALA" aria-label="Subir brazo">▲</button>
+                  <button type="button" data-joystick-command="PALA_IZQUIERDA" aria-label="Mover brazo a la izquierda">◀</button>
+                  <button type="button" data-joystick-command="DETENER" aria-label="Detener brazo">■</button>
+                  <button type="button" data-joystick-command="PALA_DERECHA" aria-label="Mover brazo a la derecha">▶</button>
+                  <button type="button" data-joystick-command="BAJAR_PALA" aria-label="Bajar brazo">▼</button>
+                </fieldset>
+              </div>
+              <p class="twin-contract-note">En modo conectado, cada orden se envía por REST y se espera su evento WSS. WSS es la confirmación del servidor, no el canal de envío ni una medición del movimiento físico.</p>
+            </section>
+
             <section class="api-command-panel" aria-labelledby="api-command-title">
               <header class="api-command-heading"><div><span class="eyebrow">CATÁLOGO EN VIVO · API AWS</span><h2 id="api-command-title">12 comandos API ↔ fuente activa</h2></div><span id="api-command-count" class="state-chip">Esperando API</span></header>
               <p id="api-command-status" class="status-note">Se cargarán los comandos activos de la unidad desde la API.</p>
@@ -223,7 +253,7 @@
         </section>
       </main>
 
-      <footer class="app-footer"><span>Desarrollado por Ingrid Alison Porras Lugo</span><span>·</span><span>Visión y Sensores IoT · Validación hasta evento WSS (sin hardware físico)</span></footer>
+      <footer class="app-footer"><span>Desarrollado por Ingrid Alison Porras Lugo</span><span>·</span><span>Control unificado · evento WSS observado; sin telemetría física</span></footer>
     </div>
 
     <dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">

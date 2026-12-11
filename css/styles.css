@@ -343,3 +343,29 @@ select option{background:#fff;color:#34294b}
 @media(max-width:900px){.voice-panel{height:auto;min-height:65svh;overflow:visible}#voice-frame{height:75svh;min-height:75svh}}
 @media(max-width:640px){.view-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}.view-tab{font-size:.58rem;padding:.5rem .12rem}}
 @media(min-width:901px){.workspace:has(#panel-voice:not([hidden])){overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}.app-panel.voice-panel#panel-voice{height:auto;min-height:100%;overflow:visible;padding:0}}
+
+/* Gemelo digital y joystick manual dentro de la misma SPA de control. */
+.control-panel .camera-controls{grid-template-columns:minmax(13rem,.78fr) minmax(22rem,1.45fr) minmax(16rem,.95fr);grid-template-rows:minmax(0,1fr) auto;gap:clamp(.45rem,.8vw,.85rem)}
+.control-panel .safety-panel{grid-column:1;grid-row:1;overflow:auto}
+.excavator-twin-panel{grid-column:2;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.45rem;padding:.65rem;border:1px solid var(--line);border-radius:.8rem;background:linear-gradient(145deg,#fffdfd,#f5f4ff)}
+.twin-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.twin-heading h2{margin:.1rem 0 0;font:700 1rem 'Space Grotesk';color:var(--ink)}
+.twin-stage{position:relative;flex:1 1 10rem;min-height:9rem;overflow:hidden;border:1px solid #e4d7ef;border-radius:.75rem;background:radial-gradient(ellipse at 50% 42%,#fff 0,#f6f0fb 72%,#edf5ff 100%)}
+#excavator-canvas{display:block;width:100%;height:100%;min-height:9rem;touch-action:pan-y}
+#twin-caption{position:absolute;bottom:.35rem;left:.5rem;right:.5rem;text-align:center;color:#716580;font-size:.65rem;pointer-events:none}
+.joystick-toolbar{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}.joystick-toolbar .button{padding:.45rem .58rem;font-size:.68rem}.joystick-toolbar #joystick-status{flex:1 1 100%;min-width:0;color:var(--muted);font-size:.68rem;line-height:1.35}
+.joystick-pads{display:flex;justify-content:space-around;gap:.5rem;padding:.2rem 0}
+.joystick-pad{display:grid;grid-template-columns:repeat(3,2.2rem);grid-template-rows:auto repeat(3,2.05rem);gap:.2rem;justify-content:center;align-items:center;min-width:0;margin:0;padding:.25rem .35rem .4rem;border:1px solid #e4d7ef;border-radius:.7rem;background:#fff}
+.joystick-pad legend{grid-column:1/-1;float:none;width:auto;margin:0 auto .15rem;padding:0 .3rem;text-align:center;color:#55446b;font-size:.65rem;font-weight:800}
+.joystick-pad button{width:100%;height:100%;border:1px solid #d9c8e9;border-radius:.5rem;background:linear-gradient(145deg,#fff,#f2eafa);color:#513b68;font-weight:800;touch-action:none;user-select:none;-webkit-user-select:none}
+.joystick-pad button:active:not(:disabled){background:#c9a9df;color:#231832;transform:scale(.96)}
+.joystick-pad button:disabled{opacity:.45;cursor:not-allowed}
+.joystick-pad button[data-joystick-command="AVANZAR"],.joystick-pad button[data-joystick-command="SUBIR_PALA"]{grid-column:2;grid-row:2}
+.joystick-pad button[data-joystick-command="GIRAR_IZQUIERDA"],.joystick-pad button[data-joystick-command="PALA_IZQUIERDA"]{grid-column:1;grid-row:3}
+.joystick-pad button[data-joystick-command="DETENER"]{grid-column:2;grid-row:3;background:#fde9ef;color:#a3264f}
+.joystick-pad button[data-joystick-command="GIRAR_DERECHA"],.joystick-pad button[data-joystick-command="PALA_DERECHA"]{grid-column:3;grid-row:3}
+.joystick-pad button[data-joystick-command="RETROCEDER"],.joystick-pad button[data-joystick-command="BAJAR_PALA"]{grid-column:2;grid-row:4}
+.twin-contract-note{margin:0;color:#716580;font-size:.61rem;line-height:1.35}
+.api-command-panel{grid-column:3;grid-row:1;max-height:100%;overflow:auto}
+.control-panel .request-strip{grid-column:1/-1;grid-row:2}
+@media(max-width:1120px){.control-panel .camera-controls{grid-template-columns:minmax(13rem,.8fr) minmax(19rem,1.2fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto}.control-panel .safety-panel{grid-column:1;grid-row:1}.excavator-twin-panel{grid-column:1;grid-row:2}.api-command-panel{grid-column:2;grid-row:1/3}.control-panel .request-strip{grid-column:1/-1;grid-row:3}.twin-stage{min-height:8rem}}
+@media(max-width:640px){.control-panel .camera-controls{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(17rem,auto) minmax(15rem,auto) auto;overflow:visible}.control-panel .safety-panel,.excavator-twin-panel,.api-command-panel,.control-panel .request-strip{grid-column:1;grid-row:auto}.excavator-twin-panel{min-height:26rem;padding:.5rem}.twin-stage{min-height:11rem}.joystick-pad{grid-template-columns:repeat(3,2.45rem);grid-template-rows:auto repeat(3,2.25rem)}.api-command-panel{max-height:none;overflow:visible}.control-panel .camera-controls{flex:initial}.control-panel{overflow-y:auto}}
