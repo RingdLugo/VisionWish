@@ -29,6 +29,10 @@ import { $, log, service, bindTabs, checkBrowser } from "./ui.js?v=3";
 
 const api = new ApiClient();
 const ws = new WsClient();
+const embeddedControl = new URLSearchParams(location.search).get("embed") === "1";
+let embeddedContextRevision = 0;
+let embeddedContextActive = false;
+if (embeddedControl) document.documentElement.classList.add("embed-mode");
 const camera = new Camera($("#camera-video"));
 const sensors = new PhoneSensors({
   lossMs: CONFIG.sensorLossMs,
@@ -87,6 +91,62 @@ function syncVoiceContext() {
     voiceReady: voiceSourceReady,
   });
 }
+
+window.addEventListener("message", async (event) => {
+  if (!embeddedControl || event.origin !== location.origin || event.source !== parent
+    || event.data?.type !== "control-iot-context") return;
+  const revision = ++embeddedContextRevision;
+  const token = typeof event.data.token === "string" && event.data.token ? event.data.token : null;
+  const vehicleId = Number(event.data.vehicleId);
+  const validVehicle = Number.isInteger(vehicleId) && vehicleId > 0;
+  const nextVehicleId = validVehicle ? vehicleId : 0;
+  const oldVehicleId = Number($("#vehicle-id").value) || 0;
+  const contextChanged = api.token !== token || oldVehicleId !== nextVehicleId;
+  const nextActive = event.data.active === true;
+
+  if (!contextChanged && embeddedContextActive === nextActive) return;
+  embeddedContextActive = nextActive;
+  if (!nextActive) {
+    await stopJoystick("Saliste de la sección Visión");
+    await cameraController.stop("Saliste de la sección Visión");
+    await sensorController.stop("Saliste de la sección Visión");
+    sendVoiceMessage({ type: "vision-disarm-voice", reason: "Saliste de la sección Visión." });
+    if (camera.active || tracker) await stopCamera();
+    if (sensors.active) await stopSensors("Saliste de la sección Visión");
+  }
+  if (!contextChanged) return;
+  await stopJoystick("Cambio de sesión o vehículo principal");
+  await cameraController.stop("Cambio de sesión o vehículo principal");
+  await sensorController.stop("Cambio de sesión o vehículo principal");
+  sendVoiceMessage({ type: "vision-disarm-voice", reason: "Cambió la sesión principal de Control." });
+  if (camera.active || tracker) await stopCamera();
+  if (sensors.active) await stopSensors("Cambio de sesión o vehículo principal");
+  if (revision !== embeddedContextRevision) return;
+  ws.disconnect("Cambio de sesión principal", true);
+  api.token = token;
+  $("#vehicle-id").value = String(nextVehicleId || 1);
+  $("#account-label").textContent = token ? (String(event.data.account || "Cuenta").slice(0, 120)) : "Sin sesión";
+  vehicle = null;
+  commands = [];
+  renderMapping();
+
+  if (token && validVehicle) {
+    try {
+      await loadVehicleAndCommands();
+      if (revision !== embeddedContextRevision) return;
+      ws.connect(nextVehicleId, token);
+      log(`Sesión de Control compartida para el vehículo ${nextVehicleId}; se conserva el mismo usuario.`, "safety");
+    } catch (error) {
+      if (revision !== embeddedContextRevision) return;
+      log(`No se pudo cargar el vehículo compartido desde Control: ${error.message}`, "error");
+    }
+  } else {
+    service("wss", "offline", "Inicia sesión desde Control para conectar WSS");
+    try { await loadCommandCatalog(); } catch { /* Sin sesión solo queda el catálogo público disponible. */ }
+  }
+  syncVoiceContext();
+  updateSafety(token ? "La sesión y la unidad provienen de Control." : "Inicia sesión en Control para habilitar el envío.");
+});
 
 $("#voice-frame").addEventListener("load", () => {
   syncVoiceContext(); sendVoiceMessage({ type: "vision-voice-ready", ready: voiceSourceReady });
