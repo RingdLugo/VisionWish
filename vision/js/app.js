@@ -142,7 +142,30 @@ window.addEventListener("message", async (event) => {
     if (sensors.active) await stopSensors("Saliste de la sección Visión");
   }
   if (!contextChanged) {
+    // El iframe puede cargar con la misma sesión y unidad que ya tiene el API
+    // cliente, pero todavía sin vehículo/catálogo ni socket. En ese caso no hay
+    // cambio de contexto que dispare la conexión de abajo y Gestos queda
+    // bloqueado indefinidamente en "Esperando conexión WSS".
+    embeddedContextActive = nextActive;
+    if (nextActive && token && validVehicle) {
+      try {
+        if (!vehicle || !commands.length) {
+          await loadVehicleAndCommands();
+          if (revision !== embeddedContextRevision) return;
+        }
+        const socketIsOpeningOrOpen = ws.vehicleId === nextVehicleId
+          && ws.socket && ws.socket.readyState <= WebSocket.OPEN;
+        if (!socketIsOpeningOrOpen) {
+          ws.connect(nextVehicleId, token);
+          log(`Conectando WSS para el vehículo ${nextVehicleId} desde el panel integrado.`, "wss");
+        }
+      } catch (error) {
+        if (revision !== embeddedContextRevision) return;
+        log(`No se pudo preparar la conexión WSS para Gestos: ${error.message}`, "error");
+      }
+    }
     selectRequestedPanel();
+    updateSafety();
     return;
   }
   await stopJoystick("Cambio de sesión o vehículo principal");
