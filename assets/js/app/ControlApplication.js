@@ -116,6 +116,8 @@ export class ControlApplication {
       const button = navButtons.get(target);
       if (button) this.controlNavigation.append(button);
     }
+    // Cerrar sesión siempre ocupa el último lugar del menú, aunque cambie el rol.
+    if (logoutButton) this.controlNavigation.append(logoutButton);
     if (!identity) this.navigateView?.("admin");
     else if (isAdmin) this.navigateView?.("admin");
     else if (guest && ["admin", "monitoring", "vision"].includes(this.currentView)) this.navigateView?.("control");
