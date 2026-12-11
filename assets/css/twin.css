@@ -1,0 +1,55 @@
+.twin-panel {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: clamp(12px, 1.5vw, 20px);
+  border: 1px solid #e2d4ef;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff, #f8f3fc 72%, #eef6ff);
+  box-shadow: 0 8px 24px #5f467916;
+}
+.twin-heading, .twin-toolbar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.twin-heading h2 { margin: 0; color: #4e4266; font-size: clamp(1.05rem, 2vw, 1.4rem); }
+.twin-mode-status { max-width: 100%; padding: 7px 11px; border: 1px solid #dfd0ec; border-radius: 999px; color: #584675; background: #fff; font-size: .82rem; font-weight: 800; overflow-wrap: anywhere; }
+.twin-toolbar { justify-content: flex-start; }
+.twin-mode, .twin-command {
+  min-width: 0; min-height: 40px; padding: 8px 14px; border: 1px solid #ded0eb; border-radius: 12px;
+  color: #55456e; background: #fff; font: inherit; font-weight: 800; cursor: pointer;
+}
+.twin-mode.is-active { border-color: #b77ac3; color: #47325f; background: linear-gradient(110deg, #fce5f3, #e4f1ff); box-shadow: inset 0 0 0 1px #ffffff; }
+.twin-stage { position: relative; min-width: 0; height: clamp(280px, 48vh, 560px); overflow: hidden; border: 1px solid #ded5e9; border-radius: 15px; background: #f6f2fb; }
+#twin-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.twin-loading { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: #584675; background: #f6f2fb; text-align: center; font-weight: 800; }
+.twin-loading[hidden] { display: none !important; }
+.twin-loading.is-error { color: #9d3157; }
+.twin-caption { min-height: 1.4em; margin: 0; color: #655777; line-height: 1.45; overflow-wrap: anywhere; }
+.twin-help { margin: -7px 0 0; color: #736586; font-size: .8rem; line-height: 1.4; }
+.twin-demo-controls { display: flex; min-width: 0; flex-wrap: wrap; gap: 7px; }
+.twin-demo-controls[hidden] { display: none !important; }
+.twin-command { min-height: 36px; padding: 6px 10px; font-size: .84rem; touch-action: none; user-select: none; }
+.twin-command:active { background: #f2e7f7; }
+.twin-command-stop { border-color: #bd315d; color: white; background: #c83b68; }
+.twin-panel:fullscreen { width: 100vw; height: 100vh; padding: 16px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; overflow: auto; background: #f6f2fb; }
+.twin-panel:fullscreen .twin-stage { height: auto; min-height: 0; }
+
+/* La vista de control puede crecer y desplazarse para incluir el visor 3D. */
+body.twin-control-active { min-height: 100vh; overflow-y: auto; }
+body.twin-control-active .page-shell { height: auto !important; min-height: 100vh; overflow: visible !important; }
+body.twin-control-active .workspace-grid { height: auto !important; min-height: 0; grid-template-rows: auto auto !important; align-content: start; }
+body.twin-control-active .control-sidebar { position: static !important; align-self: start; }
+body.twin-control-active .workspace-content { height: auto !important; min-height: 0; overflow: visible !important; }
+body.twin-control-active #control-view:not([hidden]) { height: auto !important; min-height: 0; grid-template-rows: auto !important; align-content: start; overflow: visible !important; }
+body.twin-control-active .controller-console { height: auto !important; min-height: min(68vh, 620px); grid-template-rows: auto minmax(280px, 1fr) auto; }
+
+@media (max-width: 680px) {
+  .twin-panel { gap: 9px; padding: 10px; border-radius: 14px; }
+  .twin-stage { height: clamp(250px, 48vh, 420px); }
+  .twin-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .twin-toolbar > * { width: 100%; }
+  .twin-mode, .twin-toolbar .admin-secondary-button { min-height: 40px; padding: 7px; font-size: .78rem; }
+  body.twin-control-active .controller-console { min-height: 0; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .twin-stage { height: min(64vh, 390px); }
+  body.twin-control-active .controller-console { min-height: 420px; }
+}

@@ -12,6 +12,7 @@ import { ControlView } from "../ui/ControlView.js?v=20261210-1";
 import { MonitoringView } from "../monitoring/MonitoringView.js?v=20261125-2";
 import { MonitorSynchronizer } from "../monitoring/MonitorSynchronizer.js?v=20261112-1";
 import { AdministrationController } from "../admin/AdministrationController.js?v=20261210-3";
+import { TwinSync } from "../twin-sync.js?v=20261210-1";
 
 
 export class ControlApplication {
@@ -51,6 +52,10 @@ export class ControlApplication {
     this.armJoystickPad = this.$("#arm-joystick"); this.armJoystickHandle = this.$("#arm-joystick-handle");
     this.joystickPads = [this.joystickPad, this.armJoystickPad].filter(Boolean); this.joysticks = [];
     this.menuToggle = this.$("#menu-toggle"); this.controlNavigation = this.$("#control-navigation");
+    this.twinMode = "demo"; this.twin = null; this.twinInitialized = false;
+    this.twinSync = new TwinSync({ vehicleId: this.vehicleId, getCommands: () => this.commands,
+      onCommand: (name, options) => { if (this.twinMode === "real") this.twin?.command(name, options); },
+      onState: (message) => { if (this.twinMode === "real") this.setTwinStatus(message); } });
   }
   $(selector) { return document.querySelector(selector); }
 
@@ -65,6 +70,7 @@ export class ControlApplication {
       vehicleId: Number(this.vehicleId) || 0,
       active: this.currentView === "vision",
       panel: this.currentVisionPanel,
+      twinMode: this.twinMode,
       account: this.currentIdentity?.type === "account"
         ? (this.currentIdentity.principal.nombre || this.currentIdentity.principal.correo || "Cuenta")
         : "Sin sesión",
@@ -125,6 +131,73 @@ export class ControlApplication {
     this.syncVisionContext();
     this.updateBuyerCapabilities();
   }
+  setTwinStatus(message) {
+    const status = this.$("#twin-mode-status");
+    if (status) status.textContent = message;
+  }
+  setTwinMode(mode) {
+    if (!["demo", "real"].includes(mode)) return;
+    this.twinMode = mode;
+    this.twin?.command("DETENER");
+    this.$$("[data-twin-mode]").forEach((button) => {
+      const active = button.dataset.twinMode === mode;
+      button.classList.toggle("is-active", active); button.setAttribute("aria-pressed", String(active));
+    });
+    const controls = this.$("#twin-demo-controls");
+    if (controls) controls.hidden = mode !== "demo";
+    this.twin?.mode(mode === "demo"
+      ? "DEMO del gemelo · control local, no envía REST ni WSS."
+      : "REAL · el modelo sigue órdenes WSS y muestra pose estimada; no recibe telemetría física.");
+    this.setTwinStatus(mode === "demo" ? "DEMO · local" : (this.vehicleSocket.isReady ? "REAL · WSS en línea" : "REAL · esperando WSS"));
+    this.syncVisionContext();
+  }
+  $$(selector) { return [...document.querySelectorAll(selector)]; }
+  async initializeTwin() {
+    if (this.twinInitialized) return;
+    this.twinInitialized = true;
+    const canvas = this.$("#twin-canvas");
+    if (!canvas) return;
+    try {
+      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-1");
+      this.twin = await createExcavatorTwin(canvas, this.$("#twin-caption"));
+      this.$("#twin-loading").hidden = true;
+      this.renderTwinControls(); this.setTwinMode(this.twinMode);
+    } catch (error) {
+      this.$("#twin-loading").textContent = `No se pudo cargar el modelo 3D: ${error.message}`;
+      this.$("#twin-loading").classList.add("is-error");
+      this.setTwinStatus("Modelo 3D no disponible");
+    }
+  }
+  renderTwinControls() {
+    const container = this.$("#twin-demo-controls");
+    if (!container) return;
+    container.replaceChildren();
+    const eligible = this.commands.filter((command) => Number(command.activo) === 1
+      && MovementCatalog.isJoystickCommand(command)
+      && String(command.nombre).replaceAll("_", " ").toUpperCase() !== "DETENER");
+    for (const command of eligible) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "twin-command";
+      button.textContent = command.nombre.replaceAll("_", " ");
+      button.setAttribute("aria-label", `${command.nombre.replaceAll("_", " ")} · solo modelo 3D`);
+      button.addEventListener("pointerdown", (event) => {
+        if (this.twinMode !== "demo") return;
+        event.preventDefault(); button.setPointerCapture?.(event.pointerId);
+        this.twin?.command(command.nombre);
+        this.setTwinStatus(`${command.nombre.replaceAll("_", " ")} · simulación local`);
+      });
+      const stop = () => { if (this.twinMode === "demo") this.twin?.command("DETENER"); };
+      button.addEventListener("pointerup", stop); button.addEventListener("pointercancel", stop);
+      button.addEventListener("lostpointercapture", stop);
+      container.append(button);
+    }
+    const stopButton = document.createElement("button");
+    stopButton.type = "button"; stopButton.className = "twin-command twin-command-stop";
+    stopButton.textContent = "DETENER"; stopButton.addEventListener("click", () => {
+      this.twin?.command("DETENER"); this.setTwinStatus("DEMO · modelo en pausa");
+    });
+    container.append(stopButton);
+  }
   updateBuyerCapabilities() {
     const roles = this.currentIdentity?.type === "account" ? this.currentIdentity.principal.roles : [];
     this.canDesignDemos = roles.some((role) => ["USUARIO", "ADMINISTRADOR"].includes(role));
@@ -180,9 +253,17 @@ export class ControlApplication {
     socketUrl.pathname = socketUrl.pathname.replace(/\/\d+$/, `/${this.vehicleId}`);
     this.vehicleSocket = new VehicleSocket(socketUrl.toString());
     this.vehicleSocket.connect((value) => {
+      const previousSocketState = this.state.websocket;
       this.state.websocket = value;
       this.drawStatuses();
       this.monitor.onSocketState(value);
+      if (this.twinMode === "real") {
+        if (value !== "En línea") this.twin?.command("DETENER");
+        this.setTwinStatus(value === "En línea" ? "REAL · WSS en línea" : `REAL · WSS ${value.toLowerCase()}`);
+        if (previousSocketState === "En línea" && value !== "En línea" && this.vehicleValidated && !this.isSimulatedVehicle) {
+          void this.sendPriorityStop();
+        }
+      }
     }, this.handleSocketMessage.bind(this), this.socketCredentials());
   }
 
@@ -201,6 +282,8 @@ export class ControlApplication {
     this.activeDemoId = null;
     this.demoStarting = false;
     this.vehicleId = vehicleId;
+    this.twinSync.vehicleId = vehicleId;
+    this.twin?.command("DETENER");
     this.api.setVehicleId(vehicleId);
     this.syncVisionContext();
     this.monitor.leave();
@@ -293,6 +376,7 @@ export class ControlApplication {
       this.commands.push(...result);
       if (!this.commands.length) throw new Error("El catálogo no contiene comandos.");
       this.installCommandControls();
+      this.renderTwinControls();
     } catch (error) {
       if (revision !== this.catalogRevision || vehicleId !== this.vehicleId) return;
       this.$("#auxiliary-controls").textContent = "No se pudo cargar el catálogo de movimientos.";
@@ -420,6 +504,15 @@ export class ControlApplication {
       return;
     }
     const stop = command === MovementCatalog.findStop(this.commands);
+    if (this.twinMode === "demo") {
+      this.twin?.command(command.nombre);
+      this.showAction(`${this.commandName(command)} · solo gemelo DEMO; no se envió REST ni WSS.`, "received");
+      return;
+    }
+    if (!this.vehicleSocket.isReady && !stop) {
+      this.showAction("REAL requiere la sesión WSS en línea; no se envió el movimiento.", "error");
+      return;
+    }
     if ((this.activeDemo || this.demoStarting) && !stop) {
       this.showAction("La DEMO está activa. Cancélala o detenla antes de cambiar de movimiento.", "error");
       return;
@@ -475,6 +568,11 @@ export class ControlApplication {
   }
 
   async sendPriorityStop(command = MovementCatalog.findStop(this.commands)) {
+    if (this.twinMode === "demo") {
+      this.twin?.command("DETENER");
+      this.showAction("Gemelo DEMO detenido localmente; no se envió REST ni WSS.", "received");
+      return;
+    }
     if (this.isSimulatedVehicle) {
       this.joysticks.forEach((stick) => stick.release(false));
       this.showAction("Joystick en pausa · simulación detenida", "received");
@@ -601,6 +699,7 @@ export class ControlApplication {
       return;
     }
     if (event.tipo === "movimiento_individual") {
+      this.twinSync?.handle(event);
       const command = this.commands.find((item) => Number(item.id_comando) === Number(event.comando_id));
       this.syncOutputStateFromEvent(event, command);
       const ownControlEvent = event.origen === "WEB_CONTROL" || event.origen === "WEB_GUEST";
@@ -633,6 +732,7 @@ export class ControlApplication {
       return;
     }
     if (event.tipo === "demo_movimiento") {
+      this.twinSync?.handle(event);
       this.demoEventRevision += 1;
       this.activeDemo = true;
       const eventDemoId = Number(event.demo_id);
@@ -691,6 +791,7 @@ export class ControlApplication {
   setDirectionLabel(direction, group = "drive") {
     if (direction === "neutral" || direction.startsWith("missing:")) {
       this.view.setDirection(direction, group);
+      if (this.twinMode === "demo") { this.twin?.command("DETENER"); return; }
       if (this.isSimulatedVehicle) return;
       const stop = MovementCatalog.findStop(this.commands);
       if (stop) this.queueCommand(stop);
@@ -705,6 +806,14 @@ export class ControlApplication {
   }
 
   async runJoystickDirection(direction, group) {
+    if (this.twinMode === "demo") {
+      const command = MovementCatalog.commandForDirection(this.commands, direction, group);
+      if (command) {
+        this.twin?.command(command.nombre);
+        this.showAction(`${command.nombre.replaceAll("_", " ")} · joystick local del gemelo; sin envío.`, "received");
+      }
+      return;
+    }
     if (!this.isSimulatedVehicle) {
       const command = MovementCatalog.commandForDirection(this.commands, direction, group);
       if (command) this.queueCommand(command);
@@ -989,6 +1098,8 @@ export class ControlApplication {
       const showMonitor = view === "monitoring";
       const showAdmin = view === "admin";
       const showVision = view === "vision";
+      if (view === "control") void this.initializeTwin();
+      document.body.classList.toggle("twin-control-active", view === "control");
       if (showVision) {
         this.joysticks.forEach((stick) => stick.release(true));
         if (this.activeDemo || this.demoStarting) void this.cancelDemo();
@@ -1038,9 +1149,18 @@ export class ControlApplication {
     this.$("#vision-app-frame")?.addEventListener("load", () => this.syncVisionContext());
     window.addEventListener("message", (event) => {
       const frame = this.$("#vision-app-frame");
-      if (event.origin !== location.origin || event.source !== frame?.contentWindow
-        || event.data?.type !== "vision-height" || !Number.isFinite(event.data.height)) return;
-      frame.style.height = `${Math.max(240, Math.ceil(event.data.height))}px`;
+      if (event.origin !== location.origin || event.source !== frame?.contentWindow) return;
+      if (event.data?.type === "vision-height" && Number.isFinite(event.data.height)) {
+        frame.style.height = `${Math.max(240, Math.ceil(event.data.height))}px`;
+        return;
+      }
+      if (event.data?.type === "vision-twin-command" && this.twinMode === "demo"
+        && Number(event.data.vehicleId) === this.vehicleId
+        && (MovementCatalog.isJoystickCommand({ nombre: event.data.command })
+          || String(event.data.command).replaceAll("_", "").toUpperCase() === "DETENER")) {
+        this.twin?.command(event.data.command);
+        this.setTwinStatus(`${String(event.data.command).replaceAll("_", " ")} · orden local del gemelo`);
+      }
     });
     const guestMode = this.api.hasGuestSession();
     const accountMode = this.api.hasAccountSession();
@@ -1074,6 +1194,15 @@ export class ControlApplication {
 
     this.$("#demo-quick").addEventListener("click", () => setActiveView("demo"));
     this.$("#control-demo-open")?.addEventListener("click", () => setActiveView("demo"));
+    this.$$("[data-twin-mode]").forEach((button) => button.addEventListener("click", () => this.setTwinMode(button.dataset.twinMode)));
+    this.$("#twin-reset-view")?.addEventListener("click", () => { this.twin?.reset(); this.setTwinStatus("Vista restablecida · no cambia el vehículo físico"); });
+    this.$("#twin-fullscreen")?.addEventListener("click", async () => {
+      const panel = this.$("#twin-panel");
+      try {
+        if (document.fullscreenElement === panel) await document.exitFullscreen();
+        else await panel?.requestFullscreen?.();
+      } catch { this.setTwinStatus("Pantalla completa no disponible en este navegador"); }
+    });
     this.installSimulationSettingsForm();
     this.installSimulatedSettingsNavigation();
     this.$("#monitor-refresh").addEventListener("click", () => { void this.monitor.resynchronize(); });

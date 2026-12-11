@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#fff7fc" />
     <meta name="description" content="Control táctil para el vehículo IoT." />
     <title>Control IoT · Wish Ride</title>
+    <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
     <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg?v=20261112-1" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,6 +16,7 @@
     <link rel="stylesheet" href="./assets/css/admin.css?v=20261210-4" />
     <link rel="stylesheet" href="./assets/css/responsive.css?v=20261210-9" />
     <link rel="stylesheet" href="./assets/css/vision-integration.css?v=20261210-4" />
+    <link rel="stylesheet" href="./assets/css/twin.css?v=20261210-1" />
   </head>
   <body>
     <div class="page-shell">
@@ -106,6 +108,26 @@
                 </div>
                 <button class="stop-button" id="stop-button" type="button" disabled aria-busy="false" aria-label="DETENER, acción prioritaria"><span class="stop-glyph" aria-hidden="true">■</span><span class="stop-label">DETENER</span><small>prioridad</small></button>
               </div>
+
+              <section class="twin-panel" id="twin-panel" aria-labelledby="twin-title">
+                <header class="twin-heading">
+                  <div><p class="eyebrow">PRÁCTICA 5.4 · GEMELO DIGITAL</p><h2 id="twin-title">Excavadora articulada</h2></div>
+                  <span class="twin-mode-status" id="twin-mode-status" role="status">Preparando modelo…</span>
+                </header>
+                <div class="twin-toolbar" role="group" aria-label="Modo del gemelo digital">
+                  <button type="button" class="twin-mode is-active" data-twin-mode="demo" aria-pressed="true">DEMO · solo modelo</button>
+                  <button type="button" class="twin-mode" data-twin-mode="real" aria-pressed="false">REAL · seguir WSS</button>
+                  <button type="button" id="twin-reset-view" class="admin-secondary-button">Restablecer vista</button>
+                  <button type="button" id="twin-fullscreen" class="admin-secondary-button">Pantalla completa</button>
+                </div>
+                <div class="twin-stage">
+                  <canvas id="twin-canvas" aria-label="Modelo 3D de la excavadora; arrastra para girar la cámara y usa la rueda para acercar"></canvas>
+                  <div class="twin-loading" id="twin-loading" role="status">Cargando modelo 3D…</div>
+                </div>
+                <p class="twin-caption" id="twin-caption" aria-live="polite">DEMO: los controles de abajo mueven solo el gemelo. Las órdenes reales se reflejan desde eventos WSS.</p>
+                <p class="twin-help">En DEMO mantén pulsado un movimiento y suéltalo para detenerlo. Arrastra el modelo para girar la cámara y usa la rueda para acercar.</p>
+                <div class="twin-demo-controls" id="twin-demo-controls" aria-label="Movimientos de demostración local"></div>
+              </section>
 
               <section id="simulated-motion-settings" class="simulated-motion-settings" aria-labelledby="simulated-motion-title" hidden>
                 <header class="simulated-motion-heading">
@@ -346,6 +368,6 @@
         <p>Desarrollado por <strong>Ingrid Alison Porras Lugo</strong> · 2026</p>
       </footer>
     </div>
-    <script type="module" src="./assets/js/main.js?v=20261210-11"></script>
+    <script type="module" src="./assets/js/main.js?v=20261210-12"></script>
   </body>
 </html>

@@ -32,6 +32,7 @@ const ws = new WsClient();
 const embeddedControl = new URLSearchParams(location.search).get("embed") === "1";
 let embeddedContextRevision = 0;
 let embeddedContextActive = false;
+let embeddedControlTwinMode = "demo";
 if (embeddedControl) document.documentElement.classList.add("embed-mode");
 const camera = new Camera($("#camera-video"));
 const sensors = new PhoneSensors({
@@ -100,6 +101,9 @@ window.addEventListener("message", async (event) => {
   const vehicleId = Number(event.data.vehicleId);
   const validVehicle = Number.isInteger(vehicleId) && vehicleId > 0;
   const nextVehicleId = validVehicle ? vehicleId : 0;
+  const nextTwinMode = event.data.twinMode === "real" ? "real" : "demo";
+  const twinModeChanged = embeddedControlTwinMode !== nextTwinMode;
+  embeddedControlTwinMode = nextTwinMode;
   const oldVehicleId = Number($("#vehicle-id").value) || 0;
   const contextChanged = api.token !== token || oldVehicleId !== nextVehicleId;
   const nextActive = event.data.active === true;
@@ -109,9 +113,24 @@ window.addEventListener("message", async (event) => {
     if (nextActive && tab && !tab.classList.contains("is-active")) tab.click();
   };
 
-  if (!contextChanged && embeddedContextActive === nextActive) {
+  if (!contextChanged && embeddedContextActive === nextActive && !twinModeChanged) {
     selectRequestedPanel();
     return;
+  }
+  if (twinModeChanged) {
+    await stopJoystick("Cambio de modo del gemelo");
+    await cameraController.stop("Cambio de modo del gemelo");
+    await sensorController.stop("Cambio de modo del gemelo");
+    sendVoiceMessage({ type: "vision-disarm-voice", reason: "Cambio de modo del gemelo." });
+    if (camera.active || tracker) await stopCamera();
+    if (sensors.active) await stopSensors("Cambio de modo del gemelo");
+    const localMode = $("#local-mode");
+    localMode.checked = nextTwinMode === "demo";
+    previousLocalMode = localMode.checked;
+    localMode.dispatchEvent(new Event("change", { bubbles: true }));
+    updateSafety(nextTwinMode === "demo"
+      ? "Modo DEMO del gemelo: sensores, cámara, joystick y voz quedan en modo local."
+      : "Modo REAL seleccionado. Habilita la fuente que quieras usar; el gemelo solo sigue eventos WSS.");
   }
   embeddedContextActive = nextActive;
   if (!nextActive) {
@@ -257,6 +276,9 @@ const commandByName = (name) => commands.find((item) => String(item.nombre ?? ""
 function animateTwin(name) {
   lastTwinCommand = String(name ?? "").trim().toUpperCase();
   excavatorTwin?.command(lastTwinCommand);
+  if (embeddedControl && $("#local-mode").checked) {
+    parent.postMessage({ type: "vision-twin-command", vehicleId: Number($("#vehicle-id").value), command: lastTwinCommand }, location.origin);
+  }
 }
 
 function updateJoystickUi(message = null) {
