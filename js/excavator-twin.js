@@ -1,10 +1,13 @@
 const THREE_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 const ORBIT_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
-import { EXCAVATOR_CALIBRATION, TwinMotion } from "../assets/js/twin-motion.js?v=20261211-4";
+const ROUNDED_BOX_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { EXCAVATOR_CALIBRATION, TwinMotion } from "../assets/js/twin-motion.js?v=20261211-6";
 
 /** Modelo proporcional de la excavadora de juguete fotografiada. Sin telemetría ni escala medida. */
 export async function createExcavatorTwin(canvas, caption) {
-  const [THREE, { OrbitControls }] = await Promise.all([import(THREE_MODULE), import(ORBIT_MODULE)]);
+  const [THREE, { OrbitControls }, { RoundedBoxGeometry }] = await Promise.all([
+    import(THREE_MODULE), import(ORBIT_MODULE), import(ROUNDED_BOX_MODULE),
+  ]);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -35,14 +38,15 @@ export async function createExcavatorTwin(canvas, caption) {
   const yellowLight = material("#f6c14f", 0.48);
   const cream = material("#e9dfbd", 0.55);
   const glass = new THREE.MeshStandardMaterial({ color: "#263a47", roughness: 0.22, metalness: 0.18, transparent: true, opacity: 0.9 });
-  const lampMaterial = new THREE.MeshStandardMaterial({ color: "#fff0a6", emissive: "#ffd33d", emissiveIntensity: 0, roughness: 0.3 });
+  const lampMaterial = new THREE.MeshStandardMaterial({ color: "#fff0a6", emissive: "#ffb800", emissiveIntensity: 0.12, roughness: 0.22 });
   const dark = material("#24272a", 0.78);
   const rubber = material("#202124", 0.92);
   const steel = material("#767c80", 0.42, 0.62);
   const groundMaterial = new THREE.MeshStandardMaterial({ color: "#e9e3ed", roughness: 0.98 });
 
   const box = (parent, size, position, mat, cast = true) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+    const bevel = Math.min(...size) * 0.07;
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(...size, 3, bevel), mat);
     mesh.position.set(...position); mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };
   const cylinder = (parent, radius, length, position, mat, axis = "x") => {
@@ -142,10 +146,12 @@ export async function createExcavatorTwin(canvas, caption) {
     box(cab, [0.026, 0.77, 0.045], [x, 0.53, -0.51], dark, false);
   for (const y of [0.2, 0.82]) box(cab, [0.62, 0.035, 0.045], [0, y, -0.51], dark, false);
   box(cab, [0.028, 0.22, 0.035], [0.39, 0.29, 0.03], dark, false);
-  for (const x of [-0.28, 0.28]) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), lampMaterial);
-    lamp.position.set(x, 0.16, -0.49); lamp.castShadow = true; cab.add(lamp);
-  }
+  // Baliza ámbar visible sobre el techo, como el foquito del carrito.
+  cylinder(cab, 0.105, 0.055, [0, 1.085, 0], dark, "y");
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.078, 24, 16), lampMaterial);
+  beacon.position.set(0, 1.155, 0); beacon.castShadow = true; cab.add(beacon);
+  const beaconGlow = new THREE.PointLight(0xffc52e, 0, 0.62, 2);
+  beaconGlow.position.set(0, 1.17, 0); cab.add(beaconGlow);
   // Calcomanía sencilla para conservar la silueta y el número visible del carrito.
   const labelCanvas = document.createElement("canvas"); labelCanvas.width = 512; labelCanvas.height = 160;
   const labelContext = labelCanvas.getContext("2d");
@@ -263,7 +269,11 @@ export async function createExcavatorTwin(canvas, caption) {
   }
   function mode(text) { if (caption) caption.textContent = text; }
   function setOutput(name, enabled) {
-    if (name === "led") { ledOn = Boolean(enabled); lampMaterial.emissiveIntensity = ledOn ? 1.8 : 0; }
+    if (name === "led") {
+      ledOn = Boolean(enabled);
+      lampMaterial.emissiveIntensity = ledOn ? 2.3 : 0.12;
+      beaconGlow.intensity = ledOn ? 0.65 : 0;
+    }
   }
   function reset() {
     motion.stop(); motion.pose = { x: 0, z: 0, yaw: 0, turretYaw: 0, boom: -0.13, stick: 0.22, bucket: -0.12, trackLeft: 0, trackRight: 0 };

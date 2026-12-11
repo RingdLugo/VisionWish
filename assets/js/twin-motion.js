@@ -12,15 +12,15 @@ export const EXCAVATOR_CALIBRATION = Object.freeze({
   measured: false,
 });
 
-const JOINT_SPEED = Object.freeze({ boom: 0.48, stick: 0.28, bucket: 0.32, platform: 0.62 });
+const JOINT_SPEED = Object.freeze({ boom: 0.72, stick: 0.58, bucket: 0.62, platform: 0.62 });
 const MOTIONS = {
   AVANZAR: [1, 1, 0, 0, 0, 0], ADELANTE: [1, 1, 0, 0, 0, 0],
   RETROCEDER: [-1, -1, 0, 0, 0, 0], ATRAS: [-1, -1, 0, 0, 0, 0],
   // Los comandos laterales giran la torreta y el brazo juntos; las orugas quedan quietas.
   GIRARIZQUIERDA: [0, 0, 0, 0, 0, 1], IZQUIERDA: [0, 0, 0, 0, 0, 1],
   GIRARDERECHA: [0, 0, 0, 0, 0, -1], DERECHA: [0, 0, 0, 0, 0, -1],
-  SUBIRPALA: [0, 0, 1, 0.34, -0.22, 0],
-  BAJARPALA: [0, 0, -1, -0.34, 0.22, 0],
+  SUBIRPALA: [0, 0, 1, 0.58, -0.45, 0],
+  BAJARPALA: [0, 0, -1, -0.58, 0.45, 0],
   PALAIZQUIERDA: [0, 0, 0, 0, 0, 1], PALADERECHA: [0, 0, 0, 0, 0, -1],
 };
 
