@@ -1,6 +1,6 @@
 const THREE_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 const ORBIT_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
-import { TwinMotion } from "../assets/js/twin-motion.js?v=20261210-3";
+import { EXCAVATOR_CALIBRATION, TwinMotion } from "../assets/js/twin-motion.js?v=20261211-3";
 
 /** Modelo proporcional de la excavadora de juguete fotografiada. Sin telemetría ni escala medida. */
 export async function createExcavatorTwin(canvas, caption) {
@@ -14,20 +14,21 @@ export async function createExcavatorTwin(canvas, caption) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#f6f2fb");
-  scene.fog = new THREE.Fog("#f6f2fb", 11, 23);
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
-  camera.position.set(5.6, 4.2, 6.2);
-  camera.lookAt(0, 1.05, 0);
+  scene.fog = new THREE.Fog("#f6f2fb", 0.5, 1.4);
+  const unit = EXCAVATOR_CALIBRATION.modelUnitMeters;
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.001, 3);
+  camera.position.set(5.6 * unit, 4.2 * unit, 6.2 * unit);
+  camera.lookAt(0, 1.05 * unit, 0);
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 1.05, 0); controls.enableDamping = true; controls.dampingFactor = 0.08;
-  controls.minDistance = 3.2; controls.maxDistance = 13; controls.maxPolarAngle = Math.PI * 0.48;
+  controls.target.set(0, 1.05 * unit, 0); controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 3.2 * unit; controls.maxDistance = 13 * unit; controls.maxPolarAngle = Math.PI * 0.48;
 
   scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x574536, 2.15));
   const keyLight = new THREE.DirectionalLight(0xfff4dc, 3.2);
-  keyLight.position.set(-4, 8, 5); keyLight.castShadow = true;
+  keyLight.position.set(-4 * unit, 8 * unit, 5 * unit); keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024); scene.add(keyLight);
   const fillLight = new THREE.DirectionalLight(0xb4cfff, 1.15);
-  fillLight.position.set(5, 4, -5); scene.add(fillLight);
+  fillLight.position.set(5 * unit, 4 * unit, -5 * unit); scene.add(fillLight);
 
   const material = (color, roughness = 0.72, metalness = 0.02) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const yellow = material("#eda82e", 0.5);
@@ -60,15 +61,35 @@ export async function createExcavatorTwin(canvas, caption) {
   const joint = (parent, radius, position) => cylinder(parent, radius, 0.4, position, steel);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), groundMaterial);
-  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.035; floor.receiveShadow = true; scene.add(floor);
-  const grid = new THREE.GridHelper(18, 36, 0xcbb6db, 0xe1d7e9); grid.position.y = 0.04; scene.add(grid);
+  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.001; floor.receiveShadow = true; scene.add(floor);
+  const grid = new THREE.GridHelper(0.48, 48, 0xcbb6db, 0xe1d7e9); grid.position.y = 0.0012; scene.add(grid);
 
-  const root = new THREE.Group(); root.name = "excavator_root"; scene.add(root);
+  const root = new THREE.Group(); root.name = "excavator_root"; root.scale.setScalar(unit); scene.add(root);
   const chassis = new THREE.Group(); chassis.name = "chassis"; root.add(chassis);
-  box(chassis, [1.2, 0.42, 2.25], [0, 0.72, 0.05], dark);
+  box(chassis, [0.9, 0.42, 2.25], [0, 0.72, 0.05], dark);
   // Bandas negras y rodillos visibles para conservar la silueta de orugas del carrito.
   const trackRollers = [];
-  for (const x of [-0.78, 0.78]) {
+  const trackTreads = [];
+  const trackStraight = 1.56;
+  const trackRadius = 0.32;
+  const trackPerimeter = trackStraight * 2 + Math.PI * trackRadius * 2;
+  const trackPoint = (distance) => {
+    let s = ((distance % trackPerimeter) + trackPerimeter) % trackPerimeter;
+    if (s < trackStraight) return { z: -0.78 + s, y: 0.72, dz: 1, dy: 0 };
+    s -= trackStraight;
+    const roundLength = Math.PI * trackRadius;
+    if (s < roundLength) {
+      const angle = Math.PI / 2 - s / trackRadius;
+      return { z: 0.78 + trackRadius * Math.cos(angle), y: 0.4 + trackRadius * Math.sin(angle), dz: Math.sin(angle), dy: -Math.cos(angle) };
+    }
+    s -= roundLength;
+    if (s < trackStraight) return { z: 0.78 - s, y: 0.08, dz: -1, dy: 0 };
+    s -= trackStraight;
+    const angle = -Math.PI / 2 - s / trackRadius;
+    return { z: -0.78 + trackRadius * Math.cos(angle), y: 0.4 + trackRadius * Math.sin(angle), dz: Math.sin(angle), dy: -Math.cos(angle) };
+  };
+  const trackXPositions = [-0.63, 0.63];
+  for (const x of trackXPositions) {
     const track = new THREE.Group(); track.name = x < 0 ? "track_left" : "track_right"; chassis.add(track);
     const beltShape = new THREE.Shape();
     beltShape.moveTo(-0.78, 0.08); beltShape.lineTo(0.78, 0.08);
@@ -86,13 +107,15 @@ export async function createExcavatorTwin(canvas, caption) {
     }
     rollers.push(cylinder(track, 0.3, 0.32, [x, 0.42, -0.78], dark));
     rollers.push(cylinder(track, 0.3, 0.32, [x, 0.42, 0.94], dark));
-    // Tacos de goma sobre la cara superior e inferior de las orugas.
-    for (let i = 0; i < 18; i++) {
-      const z = -0.94 + i * 0.11;
-      box(track, [0.34, 0.055, 0.065], [x, 0.785, z], dark, false);
-      box(track, [0.34, 0.055, 0.065], [x, 0.015, z], dark, false);
+    // Tacos alrededor de toda la banda: avanzan junto con cada oruga.
+    const treads = [];
+    for (let i = 0; i < 28; i++) {
+      const phase = i * trackPerimeter / 28;
+      const tread = box(track, [0.34, 0.055, 0.1], [x, 0, 0], dark, false);
+      treads.push({ mesh: tread, phase });
     }
     trackRollers.push(rollers);
+    trackTreads.push(treads);
   }
 
   const turret = new THREE.Group(); turret.name = "turret_pivot"; turret.position.set(0, 0.94, -0.02); chassis.add(turret);
@@ -163,8 +186,8 @@ export async function createExcavatorTwin(canvas, caption) {
   // Dos actuadores acompañan la pluma y el brazo, como los cilindros del modelo físico.
   const worldPoint = (parent, coordinates) => { const point = new THREE.Object3D(); point.position.set(...coordinates); parent.add(point); return point; };
   const actuator = (fixed, moving, radius) => {
-    const casing = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.08, 1, 16), dark);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42, radius * 0.42, 1, 12), steel);
+    const casing = new THREE.Mesh(new THREE.CylinderGeometry(radius * unit, radius * 1.08 * unit, 1, 16), dark);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42 * unit, radius * 0.42 * unit, 1, 12), steel);
     scene.add(casing, rod);
     const placeSegment = (mesh, start, end) => {
       const direction = end.clone().sub(start);
@@ -187,6 +210,7 @@ export async function createExcavatorTwin(canvas, caption) {
 
   const motion = new TwinMotion();
   let ledOn = false;
+  const previousRootPosition = new THREE.Vector3();
   function resize() {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
     renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix();
@@ -201,15 +225,29 @@ export async function createExcavatorTwin(canvas, caption) {
     const dt = Math.max(0, (now - previousFrame) / 1000);
     const state = motion.update(dt); previousFrame = now;
     root.position.x = state.x; root.position.z = state.z;
+    const shiftX = root.position.x - previousRootPosition.x;
+    const shiftZ = root.position.z - previousRootPosition.z;
+    camera.position.x += shiftX; camera.position.z += shiftZ;
+    controls.target.x += shiftX; controls.target.z += shiftZ;
+    previousRootPosition.set(root.position.x, 0, root.position.z);
     root.rotation.y = state.yaw;
+    turret.rotation.y = state.turretYaw;
     boomPivot.rotation.x = state.boom;
-    boomPivot.rotation.y = state.boomYaw;
     stickPivot.rotation.x = state.stick;
     bucketPivot.rotation.x = state.bucket;
     root.updateMatrixWorld(true);
     trackRollers.forEach((rollers, side) => {
       const speed = side === 0 ? state.trackLeft : state.trackRight;
-      rollers.forEach((roller) => { roller.rotateY(speed * dt * 2.5); });
+      const angularSpeed = speed / (0.22 * unit);
+      rollers.forEach((roller) => { roller.rotateX(angularSpeed * dt); });
+    });
+    trackTreads.forEach((treads, side) => {
+      const speed = (side === 0 ? state.trackLeft : state.trackRight) / unit;
+      treads.forEach(({ mesh, phase }) => {
+        const point = trackPoint(phase + speed * now / 1000);
+        mesh.position.set(trackXPositions[side], point.y + 0.02, point.z + 0.08);
+        mesh.rotation.x = Math.atan2(-point.dy, point.dz);
+      });
     });
     actuators.forEach((updateActuator) => updateActuator());
     controls.update();
@@ -228,8 +266,9 @@ export async function createExcavatorTwin(canvas, caption) {
     if (name === "led") { ledOn = Boolean(enabled); lampMaterial.emissiveIntensity = ledOn ? 1.8 : 0; }
   }
   function reset() {
-    motion.stop(); motion.pose = { x: 0, z: 0, yaw: 0, boom: -0.13, stick: 0.22, bucket: -0.12, boomYaw: 0, trackLeft: 0, trackRight: 0 };
-    camera.position.set(5.6, 4.2, 6.2); controls.target.set(0, 1.05, 0); controls.update();
+    motion.stop(); motion.pose = { x: 0, z: 0, yaw: 0, turretYaw: 0, boom: -0.13, stick: 0.22, bucket: -0.12, trackLeft: 0, trackRight: 0 };
+    previousRootPosition.set(0, 0, 0);
+    camera.position.set(5.6 * unit, 4.2 * unit, 6.2 * unit); controls.target.set(0, 1.05 * unit, 0); controls.update();
   }
   function destroy() { destroyed = true; cancelAnimationFrame(animationFrame); observer.disconnect(); controls.dispose(); renderer.dispose(); }
   return Object.freeze({ command, mode, reset, destroy, setOutput });

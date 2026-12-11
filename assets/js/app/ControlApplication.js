@@ -12,7 +12,7 @@ import { ControlView } from "../ui/ControlView.js?v=20261210-1";
 import { MonitoringView } from "../monitoring/MonitoringView.js?v=20261125-2";
 import { MonitorSynchronizer } from "../monitoring/MonitorSynchronizer.js?v=20261112-1";
 import { AdministrationController } from "../admin/AdministrationController.js?v=20261210-3";
-import { TwinSync } from "../twin-sync.js?v=20261210-1";
+import { TwinSync } from "../twin-sync.js?v=20261211-1";
 
 
 export class ControlApplication {
@@ -52,7 +52,7 @@ export class ControlApplication {
     this.armJoystickPad = this.$("#arm-joystick"); this.armJoystickHandle = this.$("#arm-joystick-handle");
     this.joystickPads = [this.joystickPad, this.armJoystickPad].filter(Boolean); this.joysticks = [];
     this.menuToggle = this.$("#menu-toggle"); this.controlNavigation = this.$("#control-navigation");
-    this.twinMode = "real"; this.twin = null; this.twinInitialized = false;
+    this.twinMode = "real"; this.twin = null; this.twinInitialized = false; this.twinPromise = null;
     this.twinSync = new TwinSync({ vehicleId: this.vehicleId, getCommands: () => this.commands,
       onCommand: (name, options) => { if (this.twinMode === "real") this.twin?.command(name, options); },
       onState: (message) => { if (this.twinMode === "real") this.setTwinStatus(message); } });
@@ -139,27 +139,32 @@ export class ControlApplication {
     this.twinMode = "real";
     this.twin?.command("DETENER");
     this.twin?.mode("Este modelo solo refleja movimientos recibidos por WSS.");
-    this.setTwinStatus(this.vehicleSocket.isReady ? "REAL · WSS en línea" : "Esperando WSS");
+    this.setTwinStatus(this.vehicleSocket.isReady ? "WSS en línea · pose estimada" : "Esperando WSS · pose no medida");
     this.syncVisionContext();
   }
   $$(selector) { return [...document.querySelectorAll(selector)]; }
   async initializeTwin() {
-    if (this.twinInitialized) return;
-    this.twinInitialized = true;
+    if (this.twin) return this.twin;
+    if (this.twinPromise) return this.twinPromise;
     const canvas = this.$("#twin-canvas");
-    if (!canvas) return;
-    try {
-      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-5");
-      this.twin = await createExcavatorTwin(canvas, null);
-      this.twin.setOutput("led", this.outputStates.led);
-      this.twin.setOutput("sound", this.outputStates.sound);
-      this.$("#twin-loading").hidden = true;
-      this.setTwinMode(this.twinMode);
-    } catch (error) {
-      this.$("#twin-loading").textContent = `No se pudo cargar el modelo 3D: ${error.message}`;
-      this.$("#twin-loading").classList.add("is-error");
-      this.setTwinStatus("Modelo 3D no disponible");
-    }
+    if (!canvas) return null;
+    this.twinInitialized = true;
+    this.twinPromise = (async () => {
+      try {
+        const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261211-2");
+        this.twin = await createExcavatorTwin(canvas, null);
+        this.twin.setOutput("led", this.outputStates.led);
+        this.twin.setOutput("sound", this.outputStates.sound);
+        this.$("#twin-loading").hidden = true;
+        this.setTwinMode(this.twinMode);
+      } catch (error) {
+        this.$("#twin-loading").textContent = `No se pudo cargar el modelo 3D: ${error.message}`;
+        this.$("#twin-loading").classList.add("is-error");
+        this.setTwinStatus("Modelo 3D no disponible");
+      }
+      return this.twin;
+    })();
+    return this.twinPromise;
   }
   installTwinDrag() {
     const panel = this.$("#twin-panel");
@@ -643,9 +648,14 @@ export class ControlApplication {
     const eventRevision = this.demoEventRevision;
     this.demoStarting = true;
     this.demoController = new AbortController();
-    this.updateDemoStatus("Solicitud de inicio enviada a la API…", false);
-    this.showAction("Inicio de DEMO solicitado.", "sending");
+    this.updateDemoStatus("Preparando el gemelo 3D para la DEMO…", false);
+    this.showAction("Preparando DEMO.", "sending");
     try {
+      const twin = await this.initializeTwin();
+      if (!twin) throw new Error("No se pudo cargar el gemelo 3D.");
+      if (this.demoController.signal.aborted) throw new DOMException("Solicitud cancelada", "AbortError");
+      this.updateDemoStatus("Solicitud de inicio enviada a la API…", false);
+      this.showAction("Inicio de DEMO solicitado.", "sending");
       await this.api.startDemo(this.demoSelect.value, this.demoController.signal);
       if (eventRevision === this.demoEventRevision) {
         this.activeDemo = true;
@@ -762,6 +772,7 @@ export class ControlApplication {
     }
     if (["demo_fin", "demo_cancelada", "demo_error"].includes(event.tipo)) {
       const finishedDemoMatchesSelection = !event.demo_id || Number(event.demo_id) === Number(this.demoSelect.value);
+      this.twin?.command("DETENER");
       if (finishedDemoMatchesSelection) this.demoView.finishStepProgress(this.demoPreview, event.tipo === "demo_fin");
       this.activeDemoId = null;
       this.outputStates = { led: false, sound: false };
@@ -1110,9 +1121,10 @@ export class ControlApplication {
       const showMonitor = view === "monitoring";
       const showAdmin = view === "admin";
       const showVision = view === "vision";
-      if (view === "control" || view === "vision") void this.initializeTwin();
+      const showTwin = ["control", "vision", "demo"].includes(view);
+      if (showTwin) void this.initializeTwin();
       const twinPanel = this.$("#twin-panel");
-      if (twinPanel) twinPanel.hidden = !((view === "control" || view === "vision") && hasSession && !isAdmin);
+      if (twinPanel) twinPanel.hidden = !(showTwin && hasSession && !isAdmin);
       if (twinPanel && !twinPanel.hidden) requestAnimationFrame(() => this.clampTwinPosition?.());
       document.body.classList.remove("twin-control-active");
       if (showVision) {

@@ -16,13 +16,17 @@ export class TwinSync {
     const command = this.getCommands().find((item) => Number(item.id_comando) === Number(event.comando_id));
     const name = command?.nombre || event.nombre;
     if (!name) return false;
-    const key = `${event.tipo}:${event.comando_id}:${event.marca_temporal || event.orden || ""}`;
-    if (this.seen.has(key)) return false;
-    this.seen.add(key);
-    if (this.seen.size > 300) this.seen.delete(this.seen.values().next().value);
+    // `orden` se repite en cada ejecución de DEMO; no funciona como ID único.
+    const marker = event.event_id ?? event.id_evento ?? event.secuencia ?? event.marca_temporal;
+    if (marker !== undefined && marker !== null) {
+      const key = `${event.tipo}:${event.comando_id ?? name}:${marker}`;
+      if (this.seen.has(key)) return false;
+      this.seen.add(key);
+      if (this.seen.size > 300) this.seen.delete(this.seen.values().next().value);
+    }
 
     if (!MovementCatalog.isJoystickCommand(command || { nombre: name })) return false;
-    const durationMs = event.tipo === "demo_movimiento" ? Number(event.duracion_ms) || 0 : 0;
+    const durationMs = Number(event.duracion_ms ?? event.duration_ms ?? event.duracion) || 0;
     this.onCommand(name, { durationMs, source: event.tipo, event });
     this.onState(event.tipo === "demo_movimiento"
       ? `${name} · DEMO WSS · pose estimada`
