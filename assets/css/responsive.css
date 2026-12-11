@@ -1207,3 +1207,72 @@ pre, code, td, th, p, label, strong { overflow-wrap: anywhere; }
   .joystick-wrap { width: min(100%, 24vw, 34vh) !important; }
   .controller-main { grid-template-rows: auto auto auto !important; }
 }
+
+/* La vista de demos crece con su contenido: los pasos no se recortan al 100% de zoom. */
+.demo-page-active .workspace-content {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.demo-page-active .demo-view:not([hidden]) {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  grid-template-rows: auto auto !important;
+  align-content: start !important;
+  overflow: visible !important;
+}
+.demo-page-active .demo-box {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  grid-template-rows: auto auto auto !important;
+  align-content: start !important;
+  overflow: visible !important;
+}
+.demo-page-active .demo-tab-panels,
+.demo-page-active .demo-run-panel,
+.demo-page-active .demo-preview {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.demo-page-active .demo-tab-panels { display: block !important; }
+.demo-page-active .demo-run-panel {
+  display: grid !important;
+  grid-template-rows: auto auto auto !important;
+  align-content: start !important;
+}
+.demo-page-active .demo-preview {
+  margin: 0 !important;
+  padding: 7px 9px !important;
+}
+.demo-page-active .demo-preview-list {
+  display: grid !important;
+  gap: 4px !important;
+  padding-left: 1.2rem !important;
+  overflow: visible !important;
+}
+.demo-page-active .demo-preview-list li {
+  display: grid !important;
+  min-width: 0 !important;
+  min-height: 34px !important;
+  align-content: center !important;
+  gap: 2px !important;
+  padding: 4px 7px !important;
+  border: 1px solid #d7eee5 !important;
+  border-radius: 8px !important;
+  background: #f5fbf8 !important;
+  overflow-wrap: anywhere !important;
+}
+.demo-page-active .demo-step-name { font-size: .78rem !important; line-height: 1.2 !important; }
+.demo-page-active .demo-preview-list small { font-size: .68rem !important; line-height: 1.2 !important; }
+.demo-page-active .demo-actions { margin-top: 5px !important; }
+.demo-page-active .demo-note { min-height: 1.3em !important; }
+
+@media (max-width: 700px) {
+  .demo-page-active .demo-preview-list li { min-height: 38px !important; }
+  .demo-page-active .demo-step-name { font-size: .74rem !important; }
+  .demo-page-active .demo-preview-list small { font-size: .66rem !important; }
+}
