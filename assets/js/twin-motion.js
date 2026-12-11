@@ -1,19 +1,20 @@
 const normalize = (value = "") => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
+// Cada vector controla orugas, avance de la pluma, brazo, cucharón y giro lateral.
 const MOTIONS = {
-  AVANZAR: [1, 0, 0, 0, 0], ADELANTE: [1, 0, 0, 0, 0],
-  RETROCEDER: [-1, 0, 0, 0, 0], ATRAS: [-1, 0, 0, 0, 0],
-  GIRARIZQUIERDA: [0, -1, 0, 0, 0], IZQUIERDA: [0, -1, 0, 0, 0],
-  GIRARDERECHA: [0, 1, 0, 0, 0], DERECHA: [0, 1, 0, 0, 0],
-  SUBIRPALA: [0, 0, 1, 0, 0], BAJARPALA: [0, 0, -1, 0, 0],
-  PALAIZQUIERDA: [0, 0, 0, -1, 0], PALADERECHA: [0, 0, 0, 1, 0],
+  AVANZAR: [1, 1, 0, 0, 0, 0], ADELANTE: [1, 1, 0, 0, 0, 0],
+  RETROCEDER: [-1, -1, 0, 0, 0, 0], ATRAS: [-1, -1, 0, 0, 0, 0],
+  GIRARIZQUIERDA: [-1, 1, 0, 0, 0, 0], IZQUIERDA: [-1, 1, 0, 0, 0, 0],
+  GIRARDERECHA: [1, -1, 0, 0, 0, 0], DERECHA: [1, -1, 0, 0, 0, 0],
+  SUBIRPALA: [0, 0, 1, -0.15, 0, 0], BAJARPALA: [0, 0, -1, 0.15, 0, 0],
+  PALAIZQUIERDA: [0, 0, 0, 0, 0, 1], PALADERECHA: [0, 0, 0, 0, 0, -1],
 };
 
-/** Movimiento visual estimado; no contiene velocidades calibradas del vehículo real. */
+/** Animación estimada, sin escala física ni telemetría del carrito. */
 export class TwinMotion {
   constructor() {
-    this.pose = { x: 0, z: 0, yaw: 0, turret: 0, boom: -0.16, stick: 0.26, bucket: -0.12 };
-    this.velocity = [0, 0, 0, 0, 0];
+    this.pose = { x: 0, z: 0, yaw: 0, boom: -0.13, stick: 0.22, bucket: -0.12, boomYaw: 0, trackLeft: 0, trackRight: 0 };
+    this.velocity = [0, 0, 0, 0, 0, 0];
     this.expiresAt = 0;
   }
 
@@ -27,21 +28,25 @@ export class TwinMotion {
     return true;
   }
 
-  stop() { this.velocity = [0, 0, 0, 0, 0]; this.expiresAt = 0; }
+  stop() { this.velocity = [0, 0, 0, 0, 0, 0]; this.expiresAt = 0; }
 
   update(deltaSeconds) {
     const dt = Math.min(Math.max(Number(deltaSeconds) || 0, 0), 0.05);
     if (this.expiresAt && performance.now() >= this.expiresAt) this.stop();
-    const [drive, turn, boom, stick, bucket] = this.velocity;
+    const [left, right, boom, stick, bucket, side] = this.velocity;
     const p = this.pose;
-    const speed = 0.52; // m/s provisional visual scale, no medido en el carrito
-    p.yaw = clamp(p.yaw + turn * 0.72 * dt, -Math.PI * 4, Math.PI * 4);
-    p.x += Math.sin(p.yaw) * drive * speed * dt;
-    p.z += Math.cos(p.yaw) * drive * speed * dt;
+    const speed = 0.52; // escala visual provisional, no medida en el carrito
+    const linear = (left + right) * 0.5;
+    const angular = (right - left) * 0.42;
+    p.yaw = clamp(p.yaw + angular * dt, -Math.PI * 4, Math.PI * 4);
+    p.x += Math.sin(p.yaw) * linear * speed * dt;
+    p.z += Math.cos(p.yaw) * linear * speed * dt;
     p.x = clamp(p.x, -3.5, 3.5); p.z = clamp(p.z, -3.5, 3.5);
-    p.boom = clamp(p.boom + boom * 0.55 * dt, -0.85, 0.2);
-    p.stick = clamp(p.stick + stick * 0.65 * dt, -0.55, 0.75);
-    p.bucket = clamp(p.bucket + bucket * 0.8 * dt, -0.65, 0.55);
+    p.trackLeft = left; p.trackRight = right;
+    p.boom = clamp(p.boom + boom * 0.62 * dt, -0.75, 0.35);
+    p.stick = clamp(p.stick + stick * 0.8 * dt, -0.55, 0.78);
+    p.bucket = clamp(p.bucket + bucket * 0.8 * dt, -0.65, 0.6);
+    p.boomYaw = clamp(p.boomYaw + side * 0.8 * dt, -0.8, 0.8);
     return p;
   }
 }

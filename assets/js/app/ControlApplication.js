@@ -158,7 +158,7 @@ export class ControlApplication {
     const canvas = this.$("#twin-canvas");
     if (!canvas) return;
     try {
-      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-1");
+      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-2");
       this.twin = await createExcavatorTwin(canvas, this.$("#twin-caption"));
       this.$("#twin-loading").hidden = true;
       this.renderTwinControls(); this.setTwinMode(this.twinMode);
@@ -1098,8 +1098,10 @@ export class ControlApplication {
       const showMonitor = view === "monitoring";
       const showAdmin = view === "admin";
       const showVision = view === "vision";
-      if (view === "control") void this.initializeTwin();
-      document.body.classList.toggle("twin-control-active", view === "control");
+      if (view === "control" || view === "vision") void this.initializeTwin();
+      const twinPanel = this.$("#twin-panel");
+      if (twinPanel) twinPanel.hidden = !((view === "control" || view === "vision") && hasSession && !isAdmin);
+      document.body.classList.remove("twin-control-active");
       if (showVision) {
         this.joysticks.forEach((stick) => stick.release(true));
         if (this.activeDemo || this.demoStarting) void this.cancelDemo();
@@ -1195,6 +1197,15 @@ export class ControlApplication {
     this.$("#demo-quick").addEventListener("click", () => setActiveView("demo"));
     this.$("#control-demo-open")?.addEventListener("click", () => setActiveView("demo"));
     this.$$("[data-twin-mode]").forEach((button) => button.addEventListener("click", () => this.setTwinMode(button.dataset.twinMode)));
+    this.$("#twin-collapse")?.addEventListener("click", (event) => {
+      const button = event.currentTarget;
+      const expanded = button.getAttribute("aria-expanded") !== "true";
+      button.setAttribute("aria-expanded", String(expanded));
+      button.setAttribute("aria-label", expanded ? "Minimizar gemelo 3D" : "Expandir gemelo 3D");
+      button.textContent = expanded ? "−" : "+";
+      this.$("#twin-panel")?.classList.toggle("is-collapsed", !expanded);
+      this.$("#twin-content")?.setAttribute("aria-hidden", String(!expanded));
+    });
     this.$("#twin-reset-view")?.addEventListener("click", () => { this.twin?.reset(); this.setTwinStatus("Vista restablecida · no cambia el vehículo físico"); });
     this.$("#twin-fullscreen")?.addEventListener("click", async () => {
       const panel = this.$("#twin-panel");

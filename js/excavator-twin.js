@@ -1,6 +1,6 @@
 const THREE_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 const ORBIT_MODULE = "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
-import { TwinMotion } from "../assets/js/twin-motion.js?v=20261210-1";
+import { TwinMotion } from "../assets/js/twin-motion.js?v=20261210-2";
 
 /** Modelo proporcional de la excavadora de juguete fotografiada. Sin telemetría ni escala medida. */
 export async function createExcavatorTwin(canvas, caption) {
@@ -66,31 +66,44 @@ export async function createExcavatorTwin(canvas, caption) {
   const chassis = new THREE.Group(); chassis.name = "chassis"; root.add(chassis);
   box(chassis, [1.2, 0.42, 2.25], [0, 0.72, 0.05], dark);
   // Bandas negras y rodillos visibles para conservar la silueta de orugas del carrito.
+  const trackRollers = [];
   for (const x of [-0.78, 0.78]) {
     const track = new THREE.Group(); track.name = x < 0 ? "track_left" : "track_right"; chassis.add(track);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 2.45), rubber);
-    band.position.set(x, 0.43, 0.08); band.castShadow = true; band.receiveShadow = true; track.add(band);
+    const beltShape = new THREE.Shape();
+    beltShape.moveTo(-0.78, 0.08); beltShape.lineTo(0.78, 0.08);
+    beltShape.absarc(0.78, 0.4, 0.32, -Math.PI / 2, Math.PI / 2, false);
+    beltShape.lineTo(-0.78, 0.72);
+    beltShape.absarc(-0.78, 0.4, 0.32, Math.PI / 2, Math.PI * 1.5, false);
+    const beltGeometry = new THREE.ExtrudeGeometry(beltShape, { depth: 0.3, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.035, bevelThickness: 0.035 });
+    beltGeometry.translate(0, 0, -0.15);
+    const band = new THREE.Mesh(beltGeometry, rubber);
+    band.rotation.y = Math.PI / 2; band.position.set(x, 0.02, 0.08); band.castShadow = true; band.receiveShadow = true; track.add(band);
+    const rollers = [];
     for (const z of [-0.82, -0.36, 0.1, 0.56, 1.02]) {
-      cylinder(track, 0.22, 0.31, [x, 0.42, z], dark);
+      const roller = cylinder(track, 0.22, 0.31, [x, 0.42, z], dark); rollers.push(roller);
       cylinder(track, 0.095, 0.325, [x, 0.42, z], steel);
     }
-    cylinder(track, 0.31, 0.32, [x, 0.42, -1.03], dark);
-    cylinder(track, 0.31, 0.32, [x, 0.42, 1.18], dark);
-    // Bloques de la banda, con relieve discreto.
+    rollers.push(cylinder(track, 0.3, 0.32, [x, 0.42, -0.78], dark));
+    rollers.push(cylinder(track, 0.3, 0.32, [x, 0.42, 0.94], dark));
+    // Tacos de goma sobre la cara superior e inferior de las orugas.
     for (let i = 0; i < 18; i++) {
-      const z = -1.12 + i * 0.14;
-      box(track, [0.30, 0.075, 0.07], [x, 0.82, z], dark, false);
+      const z = -0.94 + i * 0.11;
+      box(track, [0.34, 0.055, 0.065], [x, 0.785, z], dark, false);
+      box(track, [0.34, 0.055, 0.065], [x, 0.015, z], dark, false);
     }
+    trackRollers.push(rollers);
   }
 
   const turret = new THREE.Group(); turret.name = "turret_pivot"; turret.position.set(0, 0.94, -0.02); chassis.add(turret);
   cylinder(turret, 0.68, 0.18, [0, 0.08, 0], steel);
   box(turret, [1.22, 0.54, 1.9], [0, 0.48, 0.19], yellow);
-  box(turret, [1.16, 0.13, 0.64], [0, 0.79, 0.68], yellowLight);
-  // Motor trasero con rejilla y detalles sobrios; no se simulan letras pequeñas que no se leen en fotos.
+  box(turret, [1.16, 0.13, 0.64], [0, 0.79, 0.68], steel);
+  box(turret, [1.08, 0.08, 0.58], [0, 0.87, 0.67], yellowLight);
+  // Carcasa trasera y ventilación lateral del modelo 970 amarillo.
   box(turret, [0.08, 0.31, 0.58], [0.62, 0.44, 0.28], dark);
   for (let i = 0; i < 5; i++) box(turret, [0.025, 0.24, 0.045], [0.668, 0.44, 0.08 + i * 0.1], steel, false);
-  box(turret, [0.74, 0.12, 0.62], [0.12, 0.83, -0.18], steel);
+  box(turret, [0.78, 0.12, 0.65], [0.1, 0.83, -0.2], yellowLight);
+  for (let i = 0; i < 6; i++) box(turret, [0.035, 0.035, 0.18], [0.62, 0.34, -0.14 + i * 0.09], dark, false);
 
   const cab = new THREE.Group(); cab.name = "cab"; cab.position.set(-0.34, 0.45, -0.58); turret.add(cab);
   box(cab, [0.72, 0.98, 0.92], [0, 0.5, 0], cream);
@@ -100,6 +113,19 @@ export async function createExcavatorTwin(canvas, caption) {
   box(cab, [0.78, 0.09, 1.0], [0, 1.02, 0], dark);
   box(cab, [0.75, 0.1, 0.98], [0, -0.02, 0], yellow);
   box(cab, [0.035, 0.84, 0.035], [0, 0.5, -0.49], dark);
+  // Rejilla protectora y marco de ventanas frontal.
+  for (const x of [-0.27, -0.16, -0.05, 0.05, 0.16, 0.27])
+    box(cab, [0.026, 0.77, 0.045], [x, 0.53, -0.51], dark, false);
+  for (const y of [0.2, 0.82]) box(cab, [0.62, 0.035, 0.045], [0, y, -0.51], dark, false);
+  box(cab, [0.028, 0.22, 0.035], [0.39, 0.29, 0.03], dark, false);
+  // Calcomanía sencilla para conservar la silueta y el número visible del carrito.
+  const labelCanvas = document.createElement("canvas"); labelCanvas.width = 512; labelCanvas.height = 160;
+  const labelContext = labelCanvas.getContext("2d");
+  labelContext.clearRect(0, 0, 512, 160); labelContext.fillStyle = "#302b27";
+  labelContext.font = "900 108px Arial"; labelContext.textAlign = "center"; labelContext.textBaseline = "middle"; labelContext.fillText("970", 256, 82);
+  const labelTexture = new THREE.CanvasTexture(labelCanvas); labelTexture.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.18), new THREE.MeshBasicMaterial({ map: labelTexture, transparent: true, side: THREE.DoubleSide }));
+  label.position.set(0.622, 0.52, 0.48); label.rotation.y = Math.PI / 2; turret.add(label);
 
   // Brazo articulado y cucharón como jerarquía independiente.
   const boomPivot = new THREE.Group(); boomPivot.name = "boom_pivot"; boomPivot.position.set(0, 1.34, -0.55); turret.add(boomPivot);
@@ -121,6 +147,38 @@ export async function createExcavatorTwin(canvas, caption) {
     side.rotation.x = Math.PI / 2; side.position.set(x, -0.04, -0.15); side.castShadow = true; bucketPivot.add(side);
     box(bucketPivot, [0.07, 0.05, 0.2], [x, -0.27, -0.37], steel);
   }
+  // Dientes metálicos y bielas visibles para que el cucharón articule como el juguete.
+  for (const x of [-0.24, -0.12, 0, 0.12, 0.24]) {
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.2, 5), steel);
+    tooth.rotation.x = -Math.PI / 2; tooth.position.set(x, -0.24, -0.42); tooth.castShadow = true; bucketPivot.add(tooth);
+  }
+  beam(bucketPivot, [-0.24, 0.04, 0.02], [-0.18, -0.08, -0.27], 0.035, 0.035, steel);
+  beam(bucketPivot, [0.24, 0.04, 0.02], [0.18, -0.08, -0.27], 0.035, 0.035, steel);
+
+  // Dos actuadores acompañan la pluma y el brazo, como los cilindros del modelo físico.
+  const worldPoint = (parent, coordinates) => { const point = new THREE.Object3D(); point.position.set(...coordinates); parent.add(point); return point; };
+  const actuator = (fixed, moving, radius) => {
+    const casing = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.08, 1, 16), dark);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42, radius * 0.42, 1, 12), steel);
+    scene.add(casing, rod);
+    const placeSegment = (mesh, start, end) => {
+      const direction = end.clone().sub(start);
+      mesh.position.copy(start).add(end).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
+      mesh.scale.y = direction.length();
+    };
+    return () => {
+      const start = fixed.getWorldPosition(new THREE.Vector3());
+      const finish = moving.getWorldPosition(new THREE.Vector3());
+      const split = start.clone().lerp(finish, 0.67);
+      placeSegment(casing, start, split); placeSegment(rod, split, finish);
+    };
+  };
+  const actuators = [
+    actuator(worldPoint(turret, [0.43, 0.73, 0.25]), worldPoint(boomPivot, [0.34, 0.02, -0.91]), 0.075),
+    actuator(worldPoint(boomPivot, [-0.3, 0.05, -0.68]), worldPoint(stickPivot, [-0.25, 0, -0.72]), 0.06),
+    actuator(worldPoint(stickPivot, [0.16, 0.02, -0.25]), worldPoint(bucketPivot, [0.22, 0.03, -0.08]), 0.044),
+  ];
 
   const motion = new TwinMotion();
   function resize() {
@@ -137,11 +195,16 @@ export async function createExcavatorTwin(canvas, caption) {
     const state = motion.update((now - previousFrame) / 1000); previousFrame = now;
     root.position.x = state.x; root.position.z = state.z;
     root.rotation.y = state.yaw;
-    turret.rotation.y = state.turret;
     boomPivot.rotation.x = state.boom;
-    boomPivot.rotation.y = 0;
+    boomPivot.rotation.y = state.boomYaw;
     stickPivot.rotation.x = state.stick;
     bucketPivot.rotation.x = state.bucket;
+    root.updateMatrixWorld(true);
+    trackRollers.forEach((rollers, side) => {
+      const speed = side === 0 ? state.trackLeft : state.trackRight;
+      rollers.forEach((roller) => { roller.rotateY(speed * dt * 2.5); });
+    });
+    actuators.forEach((updateActuator) => updateActuator());
     controls.update();
     renderer.render(scene, camera);
   }
@@ -155,7 +218,7 @@ export async function createExcavatorTwin(canvas, caption) {
   }
   function mode(text) { if (caption) caption.textContent = text; }
   function reset() {
-    motion.stop(); motion.pose = { x: 0, z: 0, yaw: 0, turret: 0, boom: -0.16, stick: 0.26, bucket: -0.12 };
+    motion.stop(); motion.pose = { x: 0, z: 0, yaw: 0, boom: -0.13, stick: 0.22, bucket: -0.12, boomYaw: 0, trackLeft: 0, trackRight: 0 };
     camera.position.set(5.6, 4.2, 6.2); controls.target.set(0, 1.05, 0); controls.update();
   }
   function destroy() { destroyed = true; cancelAnimationFrame(animationFrame); observer.disconnect(); controls.dispose(); renderer.dispose(); }
