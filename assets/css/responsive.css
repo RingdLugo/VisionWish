@@ -1308,3 +1308,48 @@ body.demo-page-active {
   .demo-page-active .demo-step-name { font-size: .74rem !important; }
   .demo-page-active .demo-preview-list small { font-size: .66rem !important; }
 }
+
+/* Mantiene accesible todo el estudio con un solo desplazamiento vertical. */
+.page-shell.demo-page-active .workspace-content {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: #aa83c5 #f1eaf7 !important;
+  touch-action: pan-y !important;
+}
+.page-shell.demo-page-active .demo-view:not([hidden]) {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  grid-template-rows: auto auto auto !important;
+  align-content: start !important;
+}
+.page-shell.demo-page-active .demo-box,
+.page-shell.demo-page-active .demo-tab-panels,
+.page-shell.demo-page-active .demo-run-panel,
+.page-shell.demo-page-active .buyer-demo-tools:not([hidden]),
+.page-shell.demo-page-active .demo-tab-panel:not([hidden]),
+.page-shell.demo-page-active .demo-preview,
+.page-shell.demo-page-active .demo-create-panel:not([hidden]),
+.page-shell.demo-page-active .demo-editor-panel:not([hidden]),
+.page-shell.demo-page-active .buyer-demo-editor,
+.page-shell.demo-page-active .demo-editor-form-pane,
+.page-shell.demo-page-active .demo-editor-steps-pane {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.page-shell.demo-page-active .demo-box { grid-template-rows: auto auto auto !important; }
+.page-shell.demo-page-active .demo-tab-panels { display: block !important; }
+.page-shell.demo-page-active .demo-run-panel { grid-template-rows: auto auto auto !important; align-content: start !important; }
+.page-shell.demo-page-active .demo-tab-panel:not([hidden]) { display: grid !important; grid-template-rows: auto !important; }
+.page-shell.demo-page-active .demo-preview-list { overflow: visible !important; }
+.page-shell.demo-page-active .buyer-demo-draft { height: auto !important; max-height: none !important; overflow: visible !important; }
+.page-shell.demo-page-active .workspace-content::-webkit-scrollbar { width: 10px; }
+.page-shell.demo-page-active .workspace-content::-webkit-scrollbar-thumb { border: 2px solid #f1eaf7; border-radius: 10px; background: #aa83c5; }
+.page-shell.demo-page-active .workspace-content::-webkit-scrollbar-track { background: #f1eaf7; }
