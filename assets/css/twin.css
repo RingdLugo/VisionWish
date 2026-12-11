@@ -1,65 +1,50 @@
-/* Gemelo flotante: permanece disponible en Control y en las prácticas de Visión. */
+/* Visor del gemelo: pequeño, movible y siempre disponible en las pestañas de trabajo. */
 .twin-panel {
   position: fixed;
   z-index: 1200;
   right: max(14px, env(safe-area-inset-right));
   bottom: max(24px, env(safe-area-inset-bottom));
   display: grid;
-  width: min(340px, calc(100vw - 24px));
+  width: min(320px, calc(100vw - 24px));
   min-width: 0;
-  gap: 8px;
-  padding: 10px;
+  gap: 7px;
+  padding: 9px;
   border: 1px solid #cdb6e2;
-  border-radius: 16px;
+  border-radius: 15px;
   background: linear-gradient(145deg, #fff, #f8f3fc 72%, #eef6ff);
   box-shadow: 0 10px 35px #30234845, 0 2px 8px #30234818;
   color: #4e4266;
 }
 .twin-panel[hidden], .twin-content[aria-hidden="true"] { display: none !important; }
 .twin-heading, .twin-heading-actions { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
+.twin-heading { cursor: grab; touch-action: none; user-select: none; }
+.twin-heading:active { cursor: grabbing; }
 .twin-title-wrap { min-width: 0; }
 .twin-title-wrap .eyebrow { margin: 0 0 1px; color: #a348a9; font-size: .58rem; font-weight: 900; letter-spacing: .11em; }
 .twin-heading h2 { margin: 0; color: #43345d; font-size: .98rem; font-weight: 900; line-height: 1.15; }
-.twin-mode-status { max-width: 136px; overflow: hidden; padding: 5px 8px; border: 1px solid #dfd0ec; border-radius: 999px; color: #584675; background: #fff; font-size: .65rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.twin-collapse, .twin-tool-button {
+.twin-mode-status { max-width: 132px; overflow: hidden; padding: 5px 8px; border: 1px solid #dfd0ec; border-radius: 999px; color: #584675; background: #fff; font-size: .64rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.twin-collapse {
   display: inline-grid; flex: 0 0 auto; width: 30px; min-width: 30px; height: 30px; place-items: center;
   padding: 0; border: 1px solid #ded0eb; border-radius: 9px; color: #55456e; background: #fff; font: inherit; font-size: 1.15rem; font-weight: 900; cursor: pointer;
 }
-.twin-content { display: grid; min-width: 0; gap: 7px; }
-.twin-toolbar { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px 30px; gap: 5px; }
-.twin-mode, .twin-command {
-  min-width: 0; min-height: 30px; padding: 5px 7px; border: 1px solid #ded0eb; border-radius: 9px;
-  color: #55456e; background: #fff; font: inherit; font-size: .68rem; font-weight: 850; cursor: pointer;
-}
-.twin-mode.is-active { border-color: #b77ac3; color: #47325f; background: linear-gradient(110deg, #fce5f3, #e4f1ff); }
-.twin-stage { position: relative; min-width: 0; height: clamp(150px, 22vh, 205px); overflow: hidden; border: 1px solid #ded5e9; border-radius: 11px; background: linear-gradient(#edf3ff, #fbf7ff); }
+.twin-content { display: grid; min-width: 0; }
+.twin-stage { position: relative; min-width: 0; height: clamp(165px, 24vh, 220px); overflow: hidden; border: 1px solid #ded5e9; border-radius: 11px; background: linear-gradient(#edf3ff, #fbf7ff); }
 #twin-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .twin-loading { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; color: #584675; background: #f6f2fb; text-align: center; font-size: .78rem; font-weight: 800; }
 .twin-loading[hidden] { display: none !important; }
 .twin-loading.is-error { color: #9d3157; }
-.twin-caption { min-height: 1.2em; max-height: 2.4em; overflow: auto; margin: 0; color: #655777; font-size: .68rem; line-height: 1.2; overflow-wrap: anywhere; }
-.twin-demo-controls { display: flex; min-width: 0; max-height: 74px; flex-wrap: wrap; gap: 4px; overflow-y: auto; }
-.twin-demo-controls[hidden] { display: none !important; }
-.twin-command { min-height: 27px; padding: 4px 7px; font-size: .62rem; touch-action: none; user-select: none; }
-.twin-command:active { background: #f2e7f7; }
-.twin-command-stop { border-color: #bd315d; color: white; background: #c83b68; }
-.twin-panel.is-collapsed { width: min(280px, calc(100vw - 24px)); padding-block: 8px; }
+.twin-panel.is-collapsed { width: min(275px, calc(100vw - 24px)); padding-block: 8px; }
 .twin-panel:fullscreen { inset: 0; width: 100vw; height: 100vh; height: 100dvh; padding: 16px; grid-template-rows: auto minmax(0, 1fr); overflow: auto; border: 0; border-radius: 0; background: #f6f2fb; }
-.twin-panel:fullscreen .twin-content { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .twin-panel:fullscreen .twin-stage { height: auto; min-height: 0; }
 @media (max-width: 600px) {
-  .twin-panel { right: max(8px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(275px, calc(100vw - 16px)); padding: 8px; gap: 6px; border-radius: 13px; }
+  .twin-panel { right: max(8px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(268px, calc(100vw - 16px)); padding: 8px; gap: 6px; border-radius: 13px; }
   .twin-heading h2 { font-size: .88rem; }
   .twin-title-wrap .eyebrow { font-size: .52rem; }
-  .twin-mode-status { max-width: 100px; padding: 4px 6px; font-size: .58rem; }
-  .twin-stage { height: clamp(132px, 25vh, 180px); }
-  .twin-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px 28px; gap: 4px; }
-  .twin-mode, .twin-tool-button { min-height: 28px; height: 28px; padding: 4px; font-size: .61rem; }
+  .twin-mode-status { max-width: 102px; padding: 4px 6px; font-size: .58rem; }
   .twin-collapse { width: 28px; min-width: 28px; height: 28px; }
-  .twin-command { min-height: 26px; font-size: .58rem; }
+  .twin-stage { height: clamp(150px, 25vh, 190px); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .twin-panel { bottom: max(16px, env(safe-area-inset-bottom)); width: min(285px, calc(100vw - 16px)); }
-  .twin-stage { height: min(34vh, 145px); }
-  .twin-demo-controls { max-height: 48px; }
+  .twin-panel { bottom: max(16px, env(safe-area-inset-bottom)); width: min(280px, calc(100vw - 16px)); }
+  .twin-stage { height: min(36vh, 150px); }
 }

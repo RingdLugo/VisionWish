@@ -52,7 +52,7 @@ export class ControlApplication {
     this.armJoystickPad = this.$("#arm-joystick"); this.armJoystickHandle = this.$("#arm-joystick-handle");
     this.joystickPads = [this.joystickPad, this.armJoystickPad].filter(Boolean); this.joysticks = [];
     this.menuToggle = this.$("#menu-toggle"); this.controlNavigation = this.$("#control-navigation");
-    this.twinMode = "demo"; this.twin = null; this.twinInitialized = false;
+    this.twinMode = "real"; this.twin = null; this.twinInitialized = false;
     this.twinSync = new TwinSync({ vehicleId: this.vehicleId, getCommands: () => this.commands,
       onCommand: (name, options) => { if (this.twinMode === "real") this.twin?.command(name, options); },
       onState: (message) => { if (this.twinMode === "real") this.setTwinStatus(message); } });
@@ -135,20 +135,11 @@ export class ControlApplication {
     const status = this.$("#twin-mode-status");
     if (status) status.textContent = message;
   }
-  setTwinMode(mode) {
-    if (!["demo", "real"].includes(mode)) return;
-    this.twinMode = mode;
+  setTwinMode() {
+    this.twinMode = "real";
     this.twin?.command("DETENER");
-    this.$$("[data-twin-mode]").forEach((button) => {
-      const active = button.dataset.twinMode === mode;
-      button.classList.toggle("is-active", active); button.setAttribute("aria-pressed", String(active));
-    });
-    const controls = this.$("#twin-demo-controls");
-    if (controls) controls.hidden = mode !== "demo";
-    this.twin?.mode(mode === "demo"
-      ? "DEMO del gemelo · control local, no envía REST ni WSS."
-      : "REAL · el modelo sigue órdenes WSS y muestra pose estimada; no recibe telemetría física.");
-    this.setTwinStatus(mode === "demo" ? "DEMO · local" : (this.vehicleSocket.isReady ? "REAL · WSS en línea" : "REAL · esperando WSS"));
+    this.twin?.mode("Este modelo solo refleja movimientos recibidos por WSS.");
+    this.setTwinStatus(this.vehicleSocket.isReady ? "REAL · WSS en línea" : "Esperando WSS");
     this.syncVisionContext();
   }
   $$(selector) { return [...document.querySelectorAll(selector)]; }
@@ -158,47 +149,64 @@ export class ControlApplication {
     const canvas = this.$("#twin-canvas");
     if (!canvas) return;
     try {
-      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-3");
-      this.twin = await createExcavatorTwin(canvas, this.$("#twin-caption"));
+      const { createExcavatorTwin } = await import("../../../js/excavator-twin.js?v=20261210-5");
+      this.twin = await createExcavatorTwin(canvas, null);
       this.twin.setOutput("led", this.outputStates.led);
       this.twin.setOutput("sound", this.outputStates.sound);
       this.$("#twin-loading").hidden = true;
-      this.renderTwinControls(); this.setTwinMode(this.twinMode);
+      this.setTwinMode(this.twinMode);
     } catch (error) {
       this.$("#twin-loading").textContent = `No se pudo cargar el modelo 3D: ${error.message}`;
       this.$("#twin-loading").classList.add("is-error");
       this.setTwinStatus("Modelo 3D no disponible");
     }
   }
-  renderTwinControls() {
-    const container = this.$("#twin-demo-controls");
-    if (!container) return;
-    container.replaceChildren();
-    const eligible = this.commands.filter((command) => Number(command.activo) === 1
-      && MovementCatalog.isJoystickCommand(command)
-      && String(command.nombre).replaceAll("_", " ").toUpperCase() !== "DETENER");
-    for (const command of eligible) {
-      const button = document.createElement("button");
-      button.type = "button"; button.className = "twin-command";
-      button.textContent = command.nombre.replaceAll("_", " ");
-      button.setAttribute("aria-label", `${command.nombre.replaceAll("_", " ")} · solo modelo 3D`);
-      button.addEventListener("pointerdown", (event) => {
-        if (this.twinMode !== "demo") return;
-        event.preventDefault(); button.setPointerCapture?.(event.pointerId);
-        this.twin?.command(command.nombre);
-        this.setTwinStatus(`${command.nombre.replaceAll("_", " ")} · simulación local`);
-      });
-      const stop = () => { if (this.twinMode === "demo") this.twin?.command("DETENER"); };
-      button.addEventListener("pointerup", stop); button.addEventListener("pointercancel", stop);
-      button.addEventListener("lostpointercapture", stop);
-      container.append(button);
-    }
-    const stopButton = document.createElement("button");
-    stopButton.type = "button"; stopButton.className = "twin-command twin-command-stop";
-    stopButton.textContent = "DETENER"; stopButton.addEventListener("click", () => {
-      this.twin?.command("DETENER"); this.setTwinStatus("DEMO · modelo en pausa");
+  installTwinDrag() {
+    const panel = this.$("#twin-panel");
+    const handle = this.$("#twin-drag-handle");
+    if (!panel || !handle) return;
+    const storageKey = "control-iot:twin-position";
+    const clampPosition = () => {
+      if (!panel.style.left || !panel.style.top) return;
+      const maxLeft = Math.max(8, window.innerWidth - panel.offsetWidth - 8);
+      const maxTop = Math.max(8, window.innerHeight - panel.offsetHeight - 8);
+      panel.style.left = `${Math.min(maxLeft, Math.max(8, Number.parseFloat(panel.style.left) || 8))}px`;
+      panel.style.top = `${Math.min(maxTop, Math.max(8, Number.parseFloat(panel.style.top) || 8))}px`;
+    };
+    this.clampTwinPosition = clampPosition;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+        panel.style.right = "auto"; panel.style.bottom = "auto";
+        panel.style.left = `${saved.left}px`; panel.style.top = `${saved.top}px`;
+        requestAnimationFrame(clampPosition);
+      }
+    } catch { /* usa la esquina predeterminada */ }
+    let drag = null;
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("button") || event.button !== 0) return;
+      const rect = panel.getBoundingClientRect();
+      panel.style.right = "auto"; panel.style.bottom = "auto";
+      panel.style.left = `${rect.left}px`; panel.style.top = `${rect.top}px`;
+      drag = { pointerId: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
+      handle.setPointerCapture(event.pointerId);
+      event.preventDefault();
     });
-    container.append(stopButton);
+    handle.addEventListener("pointermove", (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      panel.style.left = `${event.clientX - drag.x}px`;
+      panel.style.top = `${event.clientY - drag.y}px`;
+      clampPosition();
+    });
+    const stopDrag = (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      drag = null;
+      try { localStorage.setItem(storageKey, JSON.stringify({ left: parseFloat(panel.style.left), top: parseFloat(panel.style.top) })); }
+      catch { /* el movimiento sigue disponible sin persistencia */ }
+    };
+    handle.addEventListener("pointerup", stopDrag);
+    handle.addEventListener("pointercancel", stopDrag);
+    window.addEventListener("resize", clampPosition);
   }
   updateBuyerCapabilities() {
     const roles = this.currentIdentity?.type === "account" ? this.currentIdentity.principal.roles : [];
@@ -378,7 +386,6 @@ export class ControlApplication {
       this.commands.push(...result);
       if (!this.commands.length) throw new Error("El catálogo no contiene comandos.");
       this.installCommandControls();
-      this.renderTwinControls();
     } catch (error) {
       if (revision !== this.catalogRevision || vehicleId !== this.vehicleId) return;
       this.$("#auxiliary-controls").textContent = "No se pudo cargar el catálogo de movimientos.";
@@ -1106,6 +1113,7 @@ export class ControlApplication {
       if (view === "control" || view === "vision") void this.initializeTwin();
       const twinPanel = this.$("#twin-panel");
       if (twinPanel) twinPanel.hidden = !((view === "control" || view === "vision") && hasSession && !isAdmin);
+      if (twinPanel && !twinPanel.hidden) requestAnimationFrame(() => this.clampTwinPosition?.());
       document.body.classList.remove("twin-control-active");
       if (showVision) {
         this.joysticks.forEach((stick) => stick.release(true));
@@ -1161,13 +1169,6 @@ export class ControlApplication {
         frame.style.height = `${Math.max(240, Math.ceil(event.data.height))}px`;
         return;
       }
-      if (event.data?.type === "vision-twin-command" && this.twinMode === "demo"
-        && Number(event.data.vehicleId) === this.vehicleId
-        && (MovementCatalog.isJoystickCommand({ nombre: event.data.command })
-          || String(event.data.command).replaceAll("_", "").toUpperCase() === "DETENER")) {
-        this.twin?.command(event.data.command);
-        this.setTwinStatus(`${String(event.data.command).replaceAll("_", " ")} · orden local del gemelo`);
-      }
     });
     const guestMode = this.api.hasGuestSession();
     const accountMode = this.api.hasAccountSession();
@@ -1201,7 +1202,6 @@ export class ControlApplication {
 
     this.$("#demo-quick").addEventListener("click", () => setActiveView("demo"));
     this.$("#control-demo-open")?.addEventListener("click", () => setActiveView("demo"));
-    this.$$("[data-twin-mode]").forEach((button) => button.addEventListener("click", () => this.setTwinMode(button.dataset.twinMode)));
     this.$("#twin-collapse")?.addEventListener("click", (event) => {
       const button = event.currentTarget;
       const expanded = button.getAttribute("aria-expanded") !== "true";
@@ -1210,15 +1210,9 @@ export class ControlApplication {
       button.textContent = expanded ? "−" : "+";
       this.$("#twin-panel")?.classList.toggle("is-collapsed", !expanded);
       this.$("#twin-content")?.setAttribute("aria-hidden", String(!expanded));
+      this.clampTwinPosition?.();
     });
-    this.$("#twin-reset-view")?.addEventListener("click", () => { this.twin?.reset(); this.setTwinStatus("Vista restablecida · no cambia el vehículo físico"); });
-    this.$("#twin-fullscreen")?.addEventListener("click", async () => {
-      const panel = this.$("#twin-panel");
-      try {
-        if (document.fullscreenElement === panel) await document.exitFullscreen();
-        else await panel?.requestFullscreen?.();
-      } catch { this.setTwinStatus("Pantalla completa no disponible en este navegador"); }
-    });
+    this.installTwinDrag();
     this.installSimulationSettingsForm();
     this.installSimulatedSettingsNavigation();
     this.$("#monitor-refresh").addEventListener("click", () => { void this.monitor.resynchronize(); });

@@ -198,7 +198,8 @@ export async function createExcavatorTwin(canvas, caption) {
   function render(now = performance.now()) {
     if (destroyed) return;
     animationFrame = requestAnimationFrame(render);
-    const state = motion.update((now - previousFrame) / 1000); previousFrame = now;
+    const dt = Math.max(0, (now - previousFrame) / 1000);
+    const state = motion.update(dt); previousFrame = now;
     root.position.x = state.x; root.position.z = state.z;
     root.rotation.y = state.yaw;
     boomPivot.rotation.x = state.boom;
